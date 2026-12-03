@@ -188,6 +188,7 @@ ApplicationWindow {
 
             Item {
                 id: reactor
+                objectName: "jarvisReactorLogo"
                 width: Math.min(parent.width - 26, parent.height - 18, 330)
                 height: width
                 anchors.centerIn: parent
