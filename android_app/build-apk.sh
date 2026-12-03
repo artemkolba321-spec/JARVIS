@@ -208,9 +208,29 @@ fi
 # python-for-android recipe currently tries to copy that binding unconditionally.
 # Patch both the dynamically generated local recipe and the checked-out p4a
 # recipe. The latter is the recipe that some p4a versions actually import.
-LOCAL_RECIPES="$APP_DIR/deployment/recipes"
+RECIPE_DIR="$(python3 - "$SPEC" <<'GET_RECIPE_DIR'
+from configparser import ConfigParser
+from pathlib import Path
+import sys
+
+spec = Path(sys.argv[1]).resolve()
+config = ConfigParser(interpolation=None)
+config.read(spec, encoding="utf-8")
+value = config.get("buildozer", "recipe_dir", fallback="").strip()
+if value:
+    recipe_dir = Path(value).expanduser()
+    if not recipe_dir.is_absolute():
+        recipe_dir = spec.parent / recipe_dir
+    print(recipe_dir.resolve())
+GET_RECIPE_DIR
+)"
+[[ -n "$RECIPE_DIR" && -d "$RECIPE_DIR" ]] || {
+  echo "Could not resolve the generated Buildozer [buildozer] recipe_dir from $SPEC" >&2
+  exit 1
+}
+echo "Patching the active python-for-android recipe directory: $RECIPE_DIR"
 P4A_RECIPES="$APP_DIR/.buildozer/android/platform/python-for-android/pythonforandroid/recipes"
-python3 - "$LOCAL_RECIPES" "$P4A_RECIPES" <<'PATCH_RECIPE'
+python3 - "$RECIPE_DIR" "$P4A_RECIPES" <<'PATCH_RECIPE'
 from pathlib import Path
 import re
 import sys
