@@ -52,6 +52,14 @@ if [[ ! -x "$(dirname "$PY")/buildozer" ]]; then
   "$PY" -m pip install --upgrade buildozer Cython
 fi
 
+# python-for-android currently invokes pip with --user even when Buildozer is
+# running inside this venv. Preinstall its complete host requirement set here;
+# the later --user check then finds every requirement already satisfied and
+# does not attempt an invalid user-site install from an isolated venv.
+"$PY" -m pip install --disable-pip-version-check \
+  appdirs "colorama>=0.3.3" jinja2 "sh>=2,<3.0; sys_platform!=\"win32\"" \
+  meson ninja build toml packaging setuptools "wheel~=0.43.0"
+
 # Official Qt for Python Android wheels, pinned by SHA-256.
 WHEEL_DIR="$HOME/.cache/jarvis/android-wheels/$EXPECTED_PYSIDE/$ABI"
 mkdir -p "$WHEEL_DIR"
