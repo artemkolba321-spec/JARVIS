@@ -1,6 +1,50 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# The Android deploy chain (python-for-android/Buildozer) invokes pip with
+# --user, which pip deliberately rejects inside any virtualenv. If the user
+# starts this script from .venv, transparently re-exec the build with that
+# environment's base interpreter and with the venv's bin directory removed
+# from PATH. The caller's interactive shell remains untouched.
+if [[ -f /etc/arch-release ]]; then
+  export PIP_BREAK_SYSTEM_PACKAGES="${PIP_BREAK_SYSTEM_PACKAGES:-1}"
+fi
+
+if [[ -n "${VIRTUAL_ENV:-}" && "${JARVIS_ANDROID_REEXEC_FROM_VENV:-0}" != "1" ]]; then
+  VENV_BIN="${VIRTUAL_ENV%/}/bin"
+  VENV_PYTHON="$VENV_BIN/python"
+  [[ -x "$VENV_PYTHON" ]] || VENV_PYTHON="$VENV_BIN/python3"
+  [[ -x "$VENV_PYTHON" ]] || {
+    echo "ERROR: Cannot find Python inside active virtualenv: $VIRTUAL_ENV" >&2
+    exit 1
+  }
+
+  BASE_PYTHON="$("$VENV_PYTHON" -c 'import sys; print(sys._base_executable)')"
+  [[ -x "$BASE_PYTHON" ]] || {
+    echo "ERROR: Cannot resolve the base Python for virtualenv: $VIRTUAL_ENV" >&2
+    exit 1
+  }
+
+  CLEAN_PATH=""
+  IFS=: read -r -a PATH_PARTS <<< "${PATH:-}"
+  for path_entry in "${PATH_PARTS[@]}"; do
+    [[ "$path_entry" == "$VENV_BIN" ]] && continue
+    [[ -n "$path_entry" ]] || continue
+    if [[ -z "$CLEAN_PATH" ]]; then
+      CLEAN_PATH="$path_entry"
+    else
+      CLEAN_PATH="$CLEAN_PATH:$path_entry"
+    fi
+  done
+
+  echo "Android build: detected active virtualenv; using base Python: $BASE_PYTHON"
+  exec env -u VIRTUAL_ENV -u VIRTUAL_ENV_PROMPT -u PYTHONHOME -u PYTHONPATH \
+    JARVIS_ANDROID_REEXEC_FROM_VENV=1 \
+    JARVIS_ANDROID_HOST_PYTHON="${JARVIS_ANDROID_HOST_PYTHON:-$BASE_PYTHON}" \
+    PATH="$CLEAN_PATH" \
+    bash "$0" "$@"
+fi
+
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT="$(dirname "$APP_DIR")"
 EXPECTED_PYSIDE="6.12.1"
