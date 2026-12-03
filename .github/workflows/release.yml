@@ -121,11 +121,11 @@ jobs:
           key: jarvis-android-qt6.12.1-ndk28c-${{ runner.os }}-${{ hashFiles('android_app/pysidedeploy.spec', 'android_app/build-apk.sh') }}
           restore-keys: |
             jarvis-android-qt6.12.1-ndk28c-${{ runner.os }}-
-      - name: Create isolated Android host environment
+      - name: Install Android host tools for the system Python
         run: |
-          python -m venv "$HOME/.cache/jarvis/venvs/android-pyside6-6.12.1"
-          "$HOME/.cache/jarvis/venvs/android-pyside6-6.12.1/bin/python" -m pip install --upgrade pip setuptools wheel
-          "$HOME/.cache/jarvis/venvs/android-pyside6-6.12.1/bin/python" -m pip install 'PySide6==6.12.1'
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          python -m pip install --user --upgrade pip setuptools wheel
+          python -m pip install --user 'PySide6==6.12.1'
       - name: Validate Android client
         run: |
           python -m py_compile android_app/main.py android_app/android_backend.py
