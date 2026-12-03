@@ -1,0 +1,169 @@
+name: Jarvis Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: jarvis-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-linux-appimage:
+    name: Build Linux AppImage
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: ci-requirements.txt
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential patchelf curl file zstd \
+            libgl1 libegl1 libxkbcommon0 libasound2 libdbus-1-3 libpulse0 libportaudio2
+
+      - name: Install Python build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r desktop-build-requirements.txt
+
+      - name: Validate source tree
+        run: bash scripts/ci_validate.sh
+
+      - name: Build AppImage
+        run: bash scripts/build_appimage.sh
+
+      - name: Upload AppImage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-Linux-x86_64-AppImage
+          path: dist/release/Jarvis-*.AppImage
+          if-no-files-found: error
+          retention-days: 30
+
+  build-android-apk:
+    name: Build Android APK with pyside6-android-deploy
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11 (host build interpreter)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Install Android build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential autoconf automake libtool pkg-config cmake ccache \
+            git curl zip unzip \
+            libffi-dev libssl-dev zlib1g-dev libsqlite3-dev \
+            libncurses5-dev libncursesw5-dev libgdbm-dev libbz2-dev \
+            libreadline-dev liblzma-dev
+
+      - name: Cache Qt Android SDK, NDK, wheels and Buildozer downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pyside6-android-deploy
+            ~/.cache/jarvis
+            ~/.buildozer
+            ~/.gradle/caches
+            ~/.gradle/wrapper/dists
+            android_app/.buildozer
+            android_app/.gradle
+          key: jarvis-android-qt6.12.1-ndk28c-${{ runner.os }}-${{ hashFiles('android_app/pysidedeploy.spec', 'android_app/build-apk.sh') }}
+          restore-keys: |
+            jarvis-android-qt6.12.1-ndk28c-${{ runner.os }}-
+
+      - name: Create host build environment
+        run: |
+          python -m venv "$HOME/.cache/jarvis/venvs/android-pyside6-6.12.1"
+          "$HOME/.cache/jarvis/venvs/android-pyside6-6.12.1/bin/python" -m pip install --upgrade pip setuptools wheel
+          "$HOME/.cache/jarvis/venvs/android-pyside6-6.12.1/bin/python" -m pip install 'PySide6==6.12.1'
+
+      - name: Validate Android client before packaging
+        run: |
+          python -m py_compile android_app/main.py android_app/android_backend.py
+          python tests/check_android_project.py
+          python tests/check_android_build_contract.py
+
+      - name: Build debug APK using Qt for Python deploy tool
+        run: bash android_app/build-apk.sh
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-Android-arm64-debug
+          path: dist/android/Jarvis-Android-arm64-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  publish-release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-22.04
+    needs: [build-linux-appimage, build-android-apk]
+    if: >-
+      always() &&
+      needs.build-android-apk.result == 'success' &&
+      startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Download successful build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: Jarvis-*
+          path: release-assets
+          merge-multiple: true
+          if-no-files-found: error
+
+      - name: Prepare release notes
+        env:
+          LINUX_RESULT: ${{ needs.build-linux-appimage.result }}
+          ANDROID_RESULT: ${{ needs.build-android-apk.result }}
+        run: |
+          {
+            echo "## Jarvis ${GITHUB_REF_NAME}"
+            echo
+            echo "- Android ARM64 APK: ${ANDROID_RESULT}."
+            if [[ "$LINUX_RESULT" == "success" ]]; then
+              echo "- Linux x86_64 AppImage: built and attached."
+            else
+              echo "- Linux AppImage: build did not complete successfully in this run."
+            fi
+            echo
+            echo "Ollama and model weights are installed separately on the Linux host."
+          } > release-notes.md
+
+      - name: Publish APK and any successful desktop artifacts
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Jarvis ${{ github.ref_name }}
+          body_path: release-notes.md
+          files: release-assets/*
+          fail_on_unmatched_files: true
+          generate_release_notes: true

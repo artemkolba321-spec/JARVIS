@@ -57,6 +57,8 @@ class EyesWidget(QWidget):
         self.amp = 0.0                      # speech loudness 0..1, written by the audio thread
         self.on_talk = lambda: None         # callbacks wired up by buddy.py
         self.on_mute = lambda muted: None
+        self.on_quit = lambda: None
+        self.on_quit = lambda: None
 
         # animation state
         now = time.monotonic()
@@ -127,12 +129,16 @@ class EyesWidget(QWidget):
         mute = QAction("Mute", menu, checkable=True, checked=self.muted)
         mute.toggled.connect(self._toggle_mute)
         quit_ = QAction("Quit", menu)
-        quit_.triggered.connect(self.close)
+        quit_.triggered.connect(self.on_quit)
         menu.addAction(talk)
         menu.addAction(mute)
         menu.addSeparator()
         menu.addAction(quit_)
         menu.exec(e.globalPos())
+
+    def closeEvent(self, event):
+        event.ignore()
+        self.hide()
 
     def _toggle_mute(self, muted):
         self.muted = muted

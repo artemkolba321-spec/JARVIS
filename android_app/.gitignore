@@ -1,0 +1,8 @@
+.buildozer/
+bin/
+__pycache__/
+*.pyc
+*.apk
+*.aab
+pysidedeploy.spec.backup
+buildozer.spec

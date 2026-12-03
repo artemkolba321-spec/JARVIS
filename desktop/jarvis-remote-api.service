@@ -1,0 +1,19 @@
+[Unit]
+Description=Jarvis Core Remote API for Android companion
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/desktop-ai-buddy
+ExecStart=%h/desktop-ai-buddy/.venv/bin/python %h/desktop-ai-buddy/jarvis_remote_api.py --config %h/desktop-ai-buddy/config.yaml --host 0.0.0.0 --port 8765
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=%h/JarvisWorkspace %h/desktop-ai-buddy %h/.config/jarvis
+
+[Install]
+WantedBy=default.target

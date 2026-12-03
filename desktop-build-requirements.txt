@@ -1,0 +1,10 @@
+-r ci-requirements.txt
+# Runtime packages included by the desktop standalone/AppImage build.
+openwakeword
+faster-whisper
+piper-tts
+ddgs
+onnxruntime
+nuitka
+ordered-set
+zstandard

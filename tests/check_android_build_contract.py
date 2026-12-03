@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Guard the release workflow against drifting away from the verified Qt Android toolchain."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+script = (ROOT / "android_app/build-apk.sh").read_text(encoding="utf-8")
+workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+
+required_script = [
+    'EXPECTED_PYSIDE="6.12.1"',
+    "pyside6-6.12.1-6.12.1-cp310-abi3-android_aarch64.whl",
+    "shiboken6-6.12.1-6.12.1-cp310-abi3-android_aarch64.whl",
+    "c6bc0410f327d26508e5ed906ae73b5d0bd665824237a79e7e83eff9da20dae5",
+    "4ebb902c62b73b24785f250b307130061b33af685c461a9c087f170af1c29fce",
+    '"$DEPLOY" --config-file',
+    "--extra-modules=QuickControls2,QuickLayouts,Network",
+]
+missing = [item for item in required_script if item not in script]
+if missing:
+    raise SystemExit("Android build script is missing pinned deploy requirements: " + ", ".join(missing))
+
+spec = (ROOT / "android_app/pysidedeploy.spec").read_text(encoding="utf-8")
+if "QuickControls2" not in spec or "QuickLayouts" not in spec:
+    raise SystemExit("pysidedeploy.spec must include Qt Quick Controls 2 and Qt Quick Layouts")
+
+required_workflow = [
+    "PySide6==6.12.1",
+    "bash android_app/build-apk.sh",
+    "dist/android/Jarvis-Android-arm64-debug.apk",
+    "actions/upload-artifact@v4",
+]
+missing = [item for item in required_workflow if item not in workflow]
+if missing:
+    raise SystemExit("Release workflow is missing Android build steps: " + ", ".join(missing))
+
+print("PASS: Android build uses official PySide6 6.12.1 cp310-abi3 ARM64 wheels")
+print("PASS: SHA-256 pins are present for both Android wheels")
+print("PASS: GitHub Release workflow executes pyside6-android-deploy and uploads APK")

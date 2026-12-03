@@ -19,30 +19,33 @@ wake:
 audio:
   input_device: null         # null = system default; or a name/number from: python -m sounddevice
   output_device: null
-  speech_level: 300          # raise if it never stops listening, lower if it cuts you off
-  silence_seconds: 0.8       # pause length that ends your sentence
-  max_listen_seconds: 12
-  follow_up_seconds: 4       # keep listening after a reply so you can continue; 0 = always need the wake word
+  speech_level: 250
+  silence_seconds: 1.8
+  max_listen_seconds: 25
+  follow_up_seconds: 10
 
 stt:
-  model: base.en             # tiny.en / base.en / small.en (English) — or base / small for other languages
-  language: en               # e.g. it for Italian (then use a multilingual model like "small")
+  model: small             # tiny.en / base.en / small.en (English) — or base / small for other languages
+  language: ru               # e.g. it for Italian (then use a multilingual model like "small")
   device: cpu                # cuda if you have an NVIDIA GPU
   compute_type: int8         # float16 on GPU
 
 llm:
   url: http://localhost:11434
-  model: llama3.2:3b         # small models answer fastest; try qwen2.5:7b or gemma3:4b too
+  model: qwen3:8b         # small models answer fastest; try qwen2.5:7b or gemma3:4b too
   temperature: 0.7
   keep_alive: 30m            # keep the model loaded between questions
   history_turns: 6           # how many exchanges it remembers
-  think: null                # set false to switch off reasoning on "thinking" models (qwen3, deepseek-r1)
+  think: false                # set false to switch off reasoning on "thinking" models (qwen3, deepseek-r1)
 
 tts:
-  voice: voices/en_US-amy-medium.onnx   # Italian: voices/it_IT-paola-medium.onnx
+  voice: voices/ru_RU-ruslan-medium.onnx   # Italian: voices/it_IT-paola-medium.onnx
   speed: 1.0                            # 1.15 = a bit faster
 
 personality: |
-  You are Pip, a small cheerful robot who lives on the user's Linux desktop.
-  You are curious, warm and a little playful. Keep answers short: one to three
-  sentences, unless the user asks for more detail.
+  Ты Jarvis — локальный интеллектуальный помощник пользователя на Arch Linux.
+  Всегда общайся на русском языке, если пользователь не попросил другой.
+  Будь спокойным, умным, вежливым и лаконичным.
+  Понимай обычные вопросы и естественные команды.
+  Не утверждай, что выполнил действие, если оно фактически не выполнено.
+  Если не знаешь ответа, честно скажи об этом.
