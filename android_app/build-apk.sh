@@ -5,38 +5,34 @@ APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT="$(dirname "$APP_DIR")"
 EXPECTED_PYSIDE="6.12.1"
 ABI="aarch64"
-ANDROID_VENV="${JARVIS_ANDROID_VENV:-$HOME/.cache/jarvis/venvs/android-pyside6-$EXPECTED_PYSIDE}"
-PY="${JARVIS_ANDROID_PYTHON:-$ANDROID_VENV/bin/python}"
 HOST_PYTHON="${JARVIS_ANDROID_HOST_PYTHON:-python3}"
+PY="${JARVIS_ANDROID_PYTHON:-$HOST_PYTHON}"
+export PATH="$HOME/.local/bin:$PATH"
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
 
-if [[ ! -x "$PY" ]]; then
-  command -v "$HOST_PYTHON" >/dev/null 2>&1 || fail "Host Python not found: $HOST_PYTHON"
-  mkdir -p "$(dirname "$ANDROID_VENV")"
-  "$HOST_PYTHON" -m venv "$ANDROID_VENV"
-  PY="$ANDROID_VENV/bin/python"
-fi
+command -v "$PY" >/dev/null 2>&1 || fail "Host Python not found: $PY"
+PY="$(command -v "$PY")"
 PY_VERSION="$("$PY" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
 PY_MAJOR="${PY_VERSION%%.*}"
 PY_MINOR="${PY_VERSION#*.}"
 [[ "$PY_MAJOR" -eq 3 && "$PY_MINOR" -ge 10 && "$PY_MINOR" -le 14 ]] || fail "Host Python 3.10–3.14 required; found $PY_VERSION."
 PYSIDE_VERSION="$("$PY" -c 'import PySide6; print(PySide6.__version__)' 2>/dev/null || true)"
 if [[ "$PYSIDE_VERSION" != "$EXPECTED_PYSIDE" ]]; then
-  "$PY" -m pip install --upgrade pip setuptools wheel
-  "$PY" -m pip install "PySide6==$EXPECTED_PYSIDE"
+  "$PY" -m pip install --user --upgrade pip setuptools wheel
+  "$PY" -m pip install --user "PySide6==$EXPECTED_PYSIDE"
   PYSIDE_VERSION="$("$PY" -c 'import PySide6; print(PySide6.__version__)')"
 fi
 [[ "$PYSIDE_VERSION" == "$EXPECTED_PYSIDE" ]] || fail "Expected host PySide6 $EXPECTED_PYSIDE; found ${PYSIDE_VERSION:-not installed}."
 
 # PySide6's Android deploy command checks these host-side packages before it
-# starts provisioning/building. Install them into the exact venv that runs it.
+# starts provisioning/building. Install them for the host interpreter that runs it.
 ANDROID_REQUIREMENTS="$("$PY" -c 'from pathlib import Path; import PySide6; print(Path(PySide6.__file__).parent / "scripts" / "requirements-android.txt")')"
 [[ -f "$ANDROID_REQUIREMENTS" ]] || fail "PySide6 Android requirements file not found: $ANDROID_REQUIREMENTS"
-"$PY" -m pip install --disable-pip-version-check -r "$ANDROID_REQUIREMENTS"
+"$PY" -m pip install --user --disable-pip-version-check -r "$ANDROID_REQUIREMENTS"
 
-DEPLOY="$(dirname "$PY")/pyside6-android-deploy"
-[[ -x "$DEPLOY" ]] || fail "pyside6-android-deploy is missing from $ANDROID_VENV. Install PySide6==$EXPECTED_PYSIDE."
+DEPLOY="$(command -v pyside6-android-deploy || true)"
+[[ -n "$DEPLOY" && -x "$DEPLOY" ]] || fail "pyside6-android-deploy is missing from PATH. Install PySide6==$EXPECTED_PYSIDE with --user."
 
 command -v java >/dev/null 2>&1 || fail "JDK 17+ is required."
 JAVA_MAJOR="$(java -version 2>&1 | sed -n 's/.*version \"\([0-9][0-9]*\).*/\1/p' | head -1)"
@@ -48,15 +44,13 @@ for cmd in git curl sha256sum unzip; do command -v "$cmd" >/dev/null 2>&1 || fai
 
 # Make sure Buildozer is already available for the wrapper below. The deploy tool
 # also declares buildozer/Cython in pysidedeploy.spec; this is a safe preinstall.
-if [[ ! -x "$(dirname "$PY")/buildozer" ]]; then
-  "$PY" -m pip install --upgrade buildozer Cython
+if ! command -v buildozer >/dev/null 2>&1; then
+  "$PY" -m pip install --user --upgrade buildozer Cython
 fi
 
-# python-for-android currently invokes pip with --user even when Buildozer is
-# running inside this venv. Preinstall its complete host requirement set here;
-# the later --user check then finds every requirement already satisfied and
-# does not attempt an invalid user-site install from an isolated venv.
-"$PY" -m pip install --disable-pip-version-check \
+# python-for-android deliberately installs host requirements with pip --user.
+# Run this build with the normal host interpreter, never from a virtualenv.
+"$PY" -m pip install --user --disable-pip-version-check \
   appdirs "colorama>=0.3.3" jinja2 "sh>=2,<3.0; sys_platform!=\"win32\"" \
   meson ninja build toml packaging setuptools "wheel~=0.43.0"
 
@@ -148,8 +142,8 @@ fi
 exec "$REAL_BUILDOZER" "$@"
 WRAPPER
 chmod +x "$WRAPPER_DIR/buildozer"
-export JARVIS_REAL_BUILDOZER="$(dirname "$PY")/buildozer"
-export PATH="$WRAPPER_DIR:$(dirname "$PY"):$PATH"
+export JARVIS_REAL_BUILDOZER="$(command -v buildozer || true)"
+export PATH="$WRAPPER_DIR:$HOME/.local/bin:$PATH"
 
 if grep -Eiq '(^|[[:space:]])(from[[:space:]]+brain[[:space:]]+import|import[[:space:]]+(sounddevice|faster_whisper|piper))' "$APP_DIR/main.py" "$APP_DIR/android_backend.py"; then
   fail "Desktop-only audio/Brain dependency found in the Android entry point or backend."
