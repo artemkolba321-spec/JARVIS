@@ -8,6 +8,10 @@ workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
 
 required_script = [
     'EXPECTED_PYSIDE="6.12.1"',
+    'JARVIS_ANDROID_REEXEC_FROM_VENV',
+    "sys._base_executable",
+    "PIP_BREAK_SYSTEM_PACKAGES",
+    "env -u VIRTUAL_ENV",
     "pyside6-6.12.1-6.12.1-cp310-abi3-android_aarch64.whl",
     "shiboken6-6.12.1-6.12.1-cp310-abi3-android_aarch64.whl",
     "c6bc0410f327d26508e5ed906ae73b5d0bd665824237a79e7e83eff9da20dae5",
