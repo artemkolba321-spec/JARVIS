@@ -78,9 +78,28 @@ ANDROID_REQUIREMENTS="$("$PY" -c 'from pathlib import Path; import PySide6; prin
 DEPLOY="$(command -v pyside6-android-deploy || true)"
 [[ -n "$DEPLOY" && -x "$DEPLOY" ]] || fail "pyside6-android-deploy is missing from PATH. Install PySide6==$EXPECTED_PYSIDE with --user."
 
-command -v java >/dev/null 2>&1 || fail "JDK 17+ is required."
-JAVA_MAJOR="$(java -version 2>&1 | sed -n 's/.*version \"\([0-9][0-9]*\).*/\1/p' | head -1)"
-[[ -n "$JAVA_MAJOR" && "$JAVA_MAJOR" -ge 17 ]] || fail "JDK 17+ is required; found Java ${JAVA_MAJOR:-unknown}."
+# Qt's sdkmanager requires JAVA_HOME. Arch Linux intentionally does not
+# export it by default, so prefer its managed /usr/lib/jvm/default symlink.
+# Require javac as well as java: a JRE alone is not enough for this toolchain.
+if [[ -z "${JAVA_HOME:-}" ]]; then
+  for candidate in /usr/lib/jvm/default /usr/lib/jvm/java-17-openjdk; do
+    if [[ -x "$candidate/bin/java" && -x "$candidate/bin/javac" ]]; then
+      JAVA_HOME="$candidate"
+      break
+    fi
+  done
+fi
+if [[ -z "${JAVA_HOME:-}" ]] && command -v javac >/dev/null 2>&1; then
+  JAVAC_REAL="$(readlink -f "$(command -v javac)")"
+  JAVA_HOME="$(dirname "$(dirname "$JAVAC_REAL")")"
+fi
+if [[ -z "${JAVA_HOME:-}" || ! -x "$JAVA_HOME/bin/java" || ! -x "$JAVA_HOME/bin/javac" ]]; then
+  fail "A full JDK 17+ (java and javac) is required. On Arch Linux install it with: sudo pacman -S jdk17-openjdk; then select it with: sudo archlinux-java set java-17-openjdk"
+fi
+export JAVA_HOME
+export PATH="$JAVA_HOME/bin:$PATH"
+JAVA_MAJOR="$("$JAVA_HOME/bin/java" -version 2>&1 | sed -n 's/.*version \"\([0-9][0-9]*\).*/\1/p' | head -1)"
+[[ -n "$JAVA_MAJOR" && "$JAVA_MAJOR" -ge 17 ]] || fail "JDK 17+ is required at JAVA_HOME=$JAVA_HOME; found Java ${JAVA_MAJOR:-unknown}."
 for cmd in git curl sha256sum unzip; do command -v "$cmd" >/dev/null 2>&1 || fail "Missing command: $cmd"; done
 
 [[ -f "$APP_DIR/main.py" && -f "$APP_DIR/android_backend.py" && -f "$APP_DIR/ui/qml/Android.qml" ]] || fail "Android app is incomplete. Required: main.py, android_backend.py, ui/qml/Android.qml."
