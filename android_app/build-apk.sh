@@ -139,6 +139,39 @@ with p.open("w", encoding="utf-8") as f:
 print("Prepared Jarvis Buildozer metadata: org.jarvis.jarvis, portrait, INTERNET")
 PATCH
 fi
+
+# Qt 6.12's Android wheel contains the Qt Quick Layouts runtime library,
+# but does not ship a Python QtQuickLayouts.abi3.so binding. The generated
+# python-for-android recipe currently copies that optional binding
+# unconditionally, which aborts an otherwise valid APK build.
+RECIPE="$PWD/deployment/recipes/PySide6/__init__.py"
+if [[ -f "$RECIPE" ]]; then
+  python3 - "$RECIPE" <<'PATCH_RECIPE'
+from pathlib import Path
+import sys
+
+recipe = Path(sys.argv[1])
+source = recipe.read_text(encoding="utf-8")
+old = '''shutil.copyfile(lib_dir.parent.parent / f"QtQuickLayouts.abi3.so",
+                        Path(self.ctx.get_libs_dir(arch.arch)) / f"QtQuickLayouts.abi3.so")'''
+new = '''quick_layouts_binding = lib_dir.parent.parent / "QtQuickLayouts.abi3.so"
+        if quick_layouts_binding.exists():
+            shutil.copyfile(
+                quick_layouts_binding,
+                Path(self.ctx.get_libs_dir(arch.arch)) / "QtQuickLayouts.abi3.so",
+            )
+        else:
+            info("Skipping optional QtQuickLayouts Python binding; Qt runtime libraries were copied from the wheel")'''
+if old not in source:
+    raise SystemExit("Expected QtQuickLayouts recipe block was not found; refusing an unsafe patch")
+recipe.write_text(source.replace(old, new, 1), encoding="utf-8")
+print("Patched Qt 6.12 recipe: treat missing QtQuickLayouts Python binding as optional")
+PATCH_RECIPE
+else
+  echo "ERROR: generated PySide6 Android recipe not found: $RECIPE" >&2
+  exit 1
+fi
+
 exec "$REAL_BUILDOZER" "$@"
 WRAPPER
 chmod +x "$WRAPPER_DIR/buildozer"
