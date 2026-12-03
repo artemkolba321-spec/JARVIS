@@ -3,7 +3,8 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
-
+dist/
+build/
 # Downloaded by setup.sh (Piper voices are 60+ MB each)
 voices/
 
