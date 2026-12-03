@@ -35,6 +35,8 @@ for candidate in ("ui/qml/Desktop.qml", "ui/qml/Mobile.qml", "android_app/ui/qml
 config["qt"]["qml_files"] = ",".join(qml_files)
 
 extra = [
+    # GitHub Actions is non-interactive; let Nuitka fetch its required Windows dependency scanner.
+    "--assume-yes-for-downloads",
     "--include-data-dir=ui/qml=ui/qml",
     "--include-data-file=config.yaml=config.yaml",
 ]
