@@ -204,36 +204,76 @@ PATCH
 fi
 
 # Qt 6.12's Android wheel contains the Qt Quick Layouts runtime library,
-# but does not ship a Python QtQuickLayouts.abi3.so binding. The generated
-# python-for-android recipe currently copies that optional binding
-# unconditionally, which aborts an otherwise valid APK build.
-RECIPE="$PWD/deployment/recipes/PySide6/__init__.py"
-if [[ -f "$RECIPE" ]]; then
-  python3 - "$RECIPE" <<'PATCH_RECIPE'
+# but can omit the optional Python QtQuickLayouts.abi3.so binding. The
+# python-for-android recipe currently tries to copy that binding unconditionally.
+# Patch both the dynamically generated local recipe and the checked-out p4a
+# recipe. The latter is the recipe that some p4a versions actually import.
+LOCAL_RECIPES="$APP_DIR/deployment/recipes"
+P4A_RECIPES="$APP_DIR/.buildozer/android/platform/python-for-android/pythonforandroid/recipes"
+python3 - "$LOCAL_RECIPES" "$P4A_RECIPES" <<'PATCH_RECIPE'
 from pathlib import Path
+import re
 import sys
 
-recipe = Path(sys.argv[1])
-source = recipe.read_text(encoding="utf-8")
-old = '''shutil.copyfile(lib_dir.parent.parent / f"QtQuickLayouts.abi3.so",
-                        Path(self.ctx.get_libs_dir(arch.arch)) / f"QtQuickLayouts.abi3.so")'''
-new = '''quick_layouts_binding = lib_dir.parent.parent / "QtQuickLayouts.abi3.so"
-        if quick_layouts_binding.exists():
-            shutil.copyfile(
-                quick_layouts_binding,
-                Path(self.ctx.get_libs_dir(arch.arch)) / "QtQuickLayouts.abi3.so",
-            )
-        else:
-            info("Skipping optional QtQuickLayouts Python binding; Qt runtime libraries were copied from the wheel")'''
-if old not in source:
-    raise SystemExit("Expected QtQuickLayouts recipe block was not found; refusing an unsafe patch")
-recipe.write_text(source.replace(old, new, 1), encoding="utf-8")
-print("Patched Qt 6.12 recipe: treat missing QtQuickLayouts Python binding as optional")
+roots = [Path(arg) for arg in sys.argv[1:]]
+pattern = re.compile(
+    r'''(?m)^(?P<indent>[ \\t]*)shutil\\.copyfile\\(\\s*
+        lib_dir\\.parent\\.parent\\s*/\\s*f?["']QtQuickLayouts\\.abi3\\.so["']\\s*,
+        \\s*Path\\(self\\.ctx\\.get_libs_dir\\(arch\\.arch\\)\\)\\s*/\\s*f?["']QtQuickLayouts\\.abi3\\.so["']
+        \\s*\\)''',
+    re.VERBOSE,
+)
+replacement = (
+    "{indent}quick_layouts_binding = lib_dir.parent.parent / 'QtQuickLayouts.abi3.so'\\n"
+    "{indent}if quick_layouts_binding.is_file():\\n"
+    "{indent}    shutil.copyfile(\\n"
+    "{indent}        quick_layouts_binding,\\n"
+    "{indent}        Path(self.ctx.get_libs_dir(arch.arch)) / quick_layouts_binding.name,\\n"
+    "{indent}    )\\n"
+    "{indent}else:\\n"
+    "{indent}    info('Skipping optional QtQuickLayouts Python binding; Qt runtime libraries were copied from the wheel')"
+)
+
+patched = []
+already_patched = []
+searched = []
+for root in roots:
+    if not root.is_dir():
+        continue
+    for recipe in root.rglob("__init__.py"):
+        try:
+            source = recipe.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            continue
+        if "QtQuickLayouts.abi3.so" not in source:
+            continue
+        searched.append(str(recipe))
+        if "quick_layouts_binding.is_file()" in source:
+            already_patched.append(str(recipe))
+            continue
+        updated, count = pattern.subn(
+            lambda match: replacement.format(indent=match.group("indent")),
+            source,
+            count=1,
+        )
+        if count:
+            recipe.write_text(updated, encoding="utf-8")
+            patched.append(str(recipe))
+
+if not patched and not already_patched:
+    raise SystemExit(
+        "Could not patch the QtQuickLayouts recipe. Searched roots: "
+        + ", ".join(str(root) for root in roots)
+        + "; matching recipes found: "
+        + (", ".join(searched) or "none")
+        + ". Refusing to continue with the known unconditional copy."
+    )
+
+for recipe in patched:
+    print(f"Patched optional QtQuickLayouts binding copy: {recipe}")
+for recipe in already_patched:
+    print(f"QtQuickLayouts binding copy already guarded: {recipe}")
 PATCH_RECIPE
-else
-  echo "ERROR: generated PySide6 Android recipe not found: $RECIPE" >&2
-  exit 1
-fi
 
 exec "$REAL_BUILDOZER" "$@"
 WRAPPER
