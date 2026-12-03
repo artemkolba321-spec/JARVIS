@@ -141,8 +141,7 @@ def render_one(app: QGuiApplication, source: Path, output: Path, size: int, andr
 
     roots = engine.rootObjects()
     if not roots:
-        errors = "\n".join(error.toString() for error in engine.errors())
-        raise RuntimeError(f"Qt could not load {source}:\n{errors}")
+        raise RuntimeError(f"Qt could not load QML source: {source}. Check the Qt warnings above.")
 
     window = roots[0]
     window.show()
