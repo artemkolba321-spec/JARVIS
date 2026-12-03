@@ -29,11 +29,17 @@ if [[ "$PYSIDE_VERSION" != "$EXPECTED_PYSIDE" ]]; then
 fi
 [[ "$PYSIDE_VERSION" == "$EXPECTED_PYSIDE" ]] || fail "Expected host PySide6 $EXPECTED_PYSIDE; found ${PYSIDE_VERSION:-not installed}."
 
+# PySide6's Android deploy command checks these host-side packages before it
+# starts provisioning/building. Install them into the exact venv that runs it.
+ANDROID_REQUIREMENTS="$("$PY" -c 'from pathlib import Path; import PySide6; print(Path(PySide6.__file__).parent / "scripts" / "requirements-android.txt")')"
+[[ -f "$ANDROID_REQUIREMENTS" ]] || fail "PySide6 Android requirements file not found: $ANDROID_REQUIREMENTS"
+"$PY" -m pip install --disable-pip-version-check -r "$ANDROID_REQUIREMENTS"
+
 DEPLOY="$(dirname "$PY")/pyside6-android-deploy"
 [[ -x "$DEPLOY" ]] || fail "pyside6-android-deploy is missing from $ANDROID_VENV. Install PySide6==$EXPECTED_PYSIDE."
 
 command -v java >/dev/null 2>&1 || fail "JDK 17+ is required."
-JAVA_MAJOR="$(java -version 2>&1 | sed -n 's/.*version "\([0-9][0-9]*\).*/\1/p' | head -1)"
+JAVA_MAJOR="$(java -version 2>&1 | sed -n 's/.*version \"\([0-9][0-9]*\).*/\1/p' | head -1)"
 [[ -n "$JAVA_MAJOR" && "$JAVA_MAJOR" -ge 17 ]] || fail "JDK 17+ is required; found Java ${JAVA_MAJOR:-unknown}."
 for cmd in git curl sha256sum unzip; do command -v "$cmd" >/dev/null 2>&1 || fail "Missing command: $cmd"; done
 
@@ -121,8 +127,6 @@ perms = [x.strip() for x in app.get("android.permissions", "").split(",") if x.s
 if "INTERNET" not in perms:
     perms.append("INTERNET")
 app["android.permissions"] = ",".join(perms)
-# Buildozer's default include list does not necessarily include QML files.
-# Ensure the mobile QML screen and its static assets are packaged into the APK.
 exts = [x.strip() for x in app.get("source.include_exts", "py,png,jpg,kv,atlas").split(",") if x.strip()]
 for ext in ("qml", "js", "json", "svg", "webp", "ttf", "otf", "txt"):
     if ext not in exts:
@@ -139,7 +143,6 @@ chmod +x "$WRAPPER_DIR/buildozer"
 export JARVIS_REAL_BUILDOZER="$(dirname "$PY")/buildozer"
 export PATH="$WRAPPER_DIR:$(dirname "$PY"):$PATH"
 
-# Never package the desktop Brain, sounddevice, Whisper or Piper into the APK.
 if grep -Eiq '(^|[[:space:]])(from[[:space:]]+brain[[:space:]]+import|import[[:space:]]+(sounddevice|faster_whisper|piper))' "$APP_DIR/main.py" "$APP_DIR/android_backend.py"; then
   fail "Desktop-only audio/Brain dependency found in the Android entry point or backend."
 fi
