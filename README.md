@@ -1,199 +1,292 @@
-# 🤖 Desk Buddy
+# JARVIS
 
-**A tiny, private voice assistant that lives in the corner of your Linux desktop.**
+**A cross-platform voice-controlled AI assistant for desktop and Android.**
 
-Desk Buddy has animated robot eyes and wakes up when you say its wake word. It
-answers out loud using your **local [Ollama](https://ollama.com)** model.
-Everything runs on your own machine: no cloud, no accounts, no API keys.
+JARVIS is a personal assistant project built with Python and PySide6. It combines a graphical interface, wake-word activation, speech recognition, a language model, web search, text-to-speech, and tools for working with files and the host system.
 
-![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![Platform](https://img.shields.io/badge/platform-Linux-lightgrey)
-![LLM](https://img.shields.io/badge/LLM-Ollama%20(local)-black)
-![License](https://img.shields.io/badge/license-MIT-green)
+The project currently targets **Linux x86_64**, **Windows x64**, and **Android ARM64**. Platform capabilities differ: Android runs with a restricted environment and does not expose the desktop shell or service-management tools.
 
-<p align="center">
-  <img src="docs/demo.gif" alt="Desk Buddy's animated eyes cycling through its expressions" width="408">
-</p>
+> **Development status:** JARVIS is under active development. Release builds may be marked as pre-releases and should be treated as experimental. Back up important data before testing tools that can modify files or system settings.
 
+## Contents
+
+- [Features](#features)
+- [Platform support](#platform-support)
+- [Download](#download)
+- [How JARVIS works](#how-jarvis-works)
+- [Requirements](#requirements)
+- [Run from source](#run-from-source)
+- [Configuration](#configuration)
+- [Safety and permissions](#safety-and-permissions)
+- [Build](#build)
+- [Releases and CI/CD](#releases-and-cicd)
+- [Project structure](#project-structure)
+- [Troubleshooting](#troubleshooting)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Features
+
+- **Wake-word activation** — activate the assistant by saying the configured phrase (the default is `hey jarvis`).
+- **Voice interaction** — speech recognition, LLM-generated answers, and spoken responses.
+- **General questions** — ask questions and receive answers from the configured language model.
+- **Web search** — search the web and open public pages through the assistant's tools.
+- **File operations** — list, search, read, write, and edit files in the permitted workspace/project locations.
+- **Computer tools** — run supported commands and interact with services or package managers on supported desktop platforms, subject to platform capabilities and permissions.
+- **System-tray controls** — control the desktop assistant and mute/disable microphone listening from its interface or tray integration where supported.
+- **Configurable models and voice** — adjust the language model, speech-recognition model, voice, and assistant personality.
+- **Cross-platform architecture** — platform-specific operations are isolated behind a platform adapter.
+
+Some features depend on the operating system, installed services, model availability, and configuration. See [Platform support](#platform-support).
+
+## Platform support
+
+| Platform | Release artifact | Status and notes |
+|---|---|---|
+| Linux x86_64 | `Jarvis-Linux-x86_64.AppImage` | Desktop build. Uses the Linux platform adapter. |
+| Windows x64 | `Jarvis-Windows-x64.zip` | Standalone application package. Extract the complete ZIP before launching `Jarvis.exe`; keep the accompanying runtime files together. |
+| Android ARM64 | `Jarvis-Android-arm64-debug.apk` | Debug APK for testing/sideloading. Not a Play Store release. Android has restricted system-tool access. |
+
+The Android build does not provide arbitrary shell access, desktop service control, or desktop package-manager operations. For computer-management tasks from Android, the application may need to connect to a Jarvis Core running on a desktop.
+
+## Download
+
+Download the latest available builds from **[GitHub Releases](https://github.com/artemkolba321-spec/JARVIS/releases)**.
+
+Choose the artifact for your platform:
+
+- **Linux:** download the AppImage, make it executable, and launch it.
+- **Windows:** download and extract the complete ZIP archive, then run `Jarvis.exe` from the extracted directory. Do not move the EXE away from its bundled runtime files.
+- **Android:** download the ARM64 debug APK and install it using Android's supported sideloading flow. Android may ask you to allow installation from the app used to open the APK.
+
+Only download release files from this repository. Because releases are experimental, review release notes before upgrading.
+
+## How JARVIS works
+
+At a high level, the assistant connects these components:
+
+```text
+Microphone
+   │
+   ▼
+Wake-word detection
+   │
+   ▼
+Speech recognition
+   │
+   ▼
+Language model ─────── Web search / assistant tools
+   │                         │
+   ▼                         ▼
+Response generation     Files / platform operations
+   │
+   ▼
+Text-to-speech
+   │
+   ▼
+Speakers
 ```
-mic ─► openWakeWord ─► record ─► faster-whisper ─► Ollama ─► Piper ─► speakers
-           (wake)                    (speech→text)   (LLM)    (text→speech)
-                                                        │
-                                       [happy] tags ────┴──► eyes change expression
-```
 
-## ✨ Features
+The desktop interface is implemented with PySide6 and QML. The assistant logic and tool implementations are kept separate from platform-specific behavior. The Android client has its own entry point and backend, with a more restrictive capability set.
 
-- **Hands-free:** say a wake word ("hey jarvis" by default) and just talk. It
-  keeps listening for a few seconds after it answers, so you can keep the
-  conversation going.
-- **Expressive eyes:** 11 moods (happy, sad, thinking, surprised, sleepy…). The
-  LLM picks its own mood for each reply. When idle, the eyes blink, wander and
-  glance at your mouse pointer.
-- **Fast replies:** answers are streamed sentence by sentence, so it starts
-  speaking before the LLM has finished.
-- **100% local:** wake word, speech recognition, LLM and voice all run offline.
-- **Easy to change:** one `config.yaml` sets the color, size, wake words,
-  voice, language, model and personality.
-- **Speaks many languages:** set a multilingual Whisper model and a Piper
-  voice (for example Italian).
-- **Small window:** transparent, always on top and draggable. It remembers
-  where you put it.
+## Requirements
 
-## 📋 Requirements
+### Running a release build
 
-- Linux with a desktop environment (X11, or Wayland through XWayland; see
-  [Troubleshooting](#-troubleshooting))
-- Python 3.10 or newer
-- [Ollama](https://ollama.com) installed and running
-- A microphone and speakers (headphones work best)
-- About 1–3 GB of disk space for the models. A CPU is enough, and an NVIDIA GPU
-  makes it faster.
+- A supported 64-bit platform (Linux x86_64, Windows x64, or Android ARM64).
+- A working microphone and audio output for voice interaction.
+- The model/runtime services and model files required by your selected configuration.
+- Internet access for web search and any model or asset downloads that have not already been installed.
 
-## 🚀 Quick start
+The exact resource requirements depend on the selected language model and speech models. Larger local models require more memory and storage.
+
+### Running from source
+
+- Python **3.11** is used by the CI release builds.
+- Git.
+- The Python dependencies listed in `desktop-build-requirements.txt` for desktop development/building.
+- A supported Qt/PySide6 environment.
+- Any external model runtime and model assets required by your configuration.
+
+## Run from source
 
 1. Clone the repository:
+
    ```bash
-   git clone https://github.com/gtradigo/desktop-ai-buddy.git
-   cd desktop-ai-buddy
-   ```
-2. Install the system packages (Debian/Ubuntu names; use your distro's equivalents):
-   ```bash
-   sudo apt install python3-venv libportaudio2 libxcb-cursor0
-   ```
-3. Install [Ollama](https://ollama.com) and make sure it's running (`ollama serve`,
-   or the systemd service the installer sets up).
-4. Run the setup. It creates `.venv`, installs the Python packages, and
-   downloads the wake-word models, the voice and the Ollama model named in
-   `config.yaml`:
-   ```bash
-   ./setup.sh
-   ```
-5. Start it:
-   ```bash
-   ./run.sh            # the real thing
-   ./run.sh --demo     # just the eyes, cycling through expressions (no audio needed)
-   ./run.sh -v         # with detailed logs
+   git clone https://github.com/artemkolba321-spec/JARVIS.git
+   cd JARVIS
    ```
 
-Say **"hey jarvis"**, wait for the boop, and talk.
+2. Create and activate a virtual environment:
 
-## 🎮 Using it
+   **Linux**
+   ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate
+   ```
 
-| Action | What happens |
-|---|---|
-| Wake word | starts listening |
-| Double-click the face | starts listening (no wake word needed) |
-| Drag the face | moves it anywhere; the position is remembered |
-| Right-click | Talk now · Mute · Quit |
+   **Windows PowerShell**
+   ```powershell
+   py -3.11 -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   ```
 
-Expressions: neutral, listening, thinking, happy, excited, sad, angry,
-surprised, confused, sleepy and asleep. The LLM starts each reply with a mood
-tag like `[happy]`. The buddy removes the tag before speaking and sends it to
-the eyes. After `sleep_after_minutes` without activity it gets sleepy, then
-dozes off until you wake it.
+3. Install desktop dependencies:
 
-## ⚙️ Customizing
+   ```bash
+   python -m pip install --upgrade pip
+   python -m pip install -r desktop-build-requirements.txt
+   ```
 
-All settings are in [`config.yaml`](config.yaml): eye color and size, wake
-words, mic and speaker, Whisper model, Ollama model, voice, speed and
-personality. Restart the buddy after editing it.
+4. Review `config.yaml` and make sure the services and model assets referenced by your configuration are installed.
 
-### Wake words
+5. Start the application using the current desktop entry point:
 
-Built-in: `hey_jarvis`, `alexa`, `hey_mycroft`, `hey_rhasspy`. It can listen
-for several at once: `words: [hey_jarvis, alexa]`.
+   ```bash
+   python jarvis_ui.py
+   ```
 
-**Your own wake word** (for example "hey pip"): openWakeWord can train a model
-from synthetic speech, so you don't need any recordings. Use the automatic
-training notebook linked from the [openWakeWord repository](https://github.com/dscripka/openWakeWord).
-It runs on Google Colab in under an hour. Download the resulting `.onnx`, put
-it in a `wakewords/` folder, and set:
-```yaml
-wake:
-  words: [wakewords/hey_pip.onnx]
-```
-If it triggers too easily, raise `threshold`. If it misses you, lower it.
+   If you are working with the compatibility/legacy entry point, use:
 
-### Speaking another language (e.g. Italian)
+   ```bash
+   python buddy.py
+   ```
 
-```yaml
-stt:
-  model: small        # multilingual model (the .en ones are English-only)
-  language: it
-tts:
-  voice: voices/it_IT-paola-medium.onnx
-personality: |
-  Sei Pip, un piccolo robot allegro che vive sul desktop. Rispondi in italiano, in modo breve.
-```
-Then download the voice:
-```bash
-.venv/bin/python -m piper.download_voices it_IT-paola-medium --download-dir voices
-```
-All voices are listed on the [Piper voices page](https://huggingface.co/rhasspy/piper-voices).
+The Android client is maintained separately under `android_app/`; see [Build](#build) for the automated Android build pipeline.
 
-### Models
+## Configuration
 
-Small models answer fastest, and for voice, speed matters more than brilliance:
-`llama3.2:3b`, `gemma3:4b`, `qwen2.5:7b`. For "thinking" models (qwen3,
-deepseek-r1), set `think: false`, or the buddy will pause while the model reasons.
+The main configuration file is [`config.yaml`](config.yaml). It contains settings for:
 
-## 🔁 Start on login
+- **Wake word:** configured phrases and detection threshold.
+- **Audio:** input/output devices, speech threshold, silence duration, and listening limits.
+- **Speech recognition:** model, language, device, and compute type.
+- **Language model:** endpoint, model name, temperature, conversation history, and related options.
+- **Text-to-speech:** voice model and speaking speed.
+- **Assistant personality:** language, tone, and behavior instructions.
+
+Make a backup before editing configuration. Some settings are applied only after restarting JARVIS. Do not commit personal paths, private credentials, API tokens, or other secrets.
+
+## Safety and permissions
+
+JARVIS can interact with files and, on supported desktop platforms, run commands and manage selected system resources. These capabilities are powerful and should be used carefully.
+
+- File tools are restricted to the configured project directory and the user's `JarvisWorkspace` locations.
+- Android intentionally does not expose a general-purpose shell, desktop service manager, or package manager.
+- System-level changes, package installation/removal, and service operations may require operating-system permissions.
+- Review commands and file changes before approving or relying on them.
+- Test new or experimental builds with non-critical data and keep backups.
+- Never run the application with elevated privileges unless a specific, understood task requires it.
+- Treat model output and web content as untrusted input. Do not blindly execute commands suggested by an AI model.
+
+## Build
+
+Release builds are automated with GitHub Actions. The current build matrix is documented in [`BUILD_MATRIX.md`](BUILD_MATRIX.md).
+
+### Linux AppImage
+
+The Linux workflow uses Ubuntu 22.04, Python 3.11, PySide6 deployment tooling/Nuitka, and AppImageTool.
+
+The main build script is:
 
 ```bash
-mkdir -p ~/.config/autostart
-cat > ~/.config/autostart/desk-buddy.desktop <<EOF
-[Desktop Entry]
-Type=Application
-Name=Desk Buddy
-Exec=$PWD/run.sh
-X-GNOME-Autostart-Delay=10
-EOF
+bash scripts/build_appimage.sh
 ```
 
-## 🛠 Troubleshooting
+### Windows standalone ZIP
 
-- **The window isn't on top, or can't be moved (Wayland):** some Wayland
-  compositors (notably GNOME) ignore "always on top" and window positions.
-  Run it through XWayland instead: `QT_QPA_PLATFORM=xcb ./run.sh`.
-- **Black box instead of a transparent window:** your desktop has no
-  compositor. Enable one, or keep `face_plate: true` so the box looks intentional.
-- **Wrong microphone:** list the devices with `.venv/bin/python -m sounddevice`
-  and set `audio.input_device` to a name or number.
-- **Never stops listening:** raise `audio.speech_level` (e.g. 500–800).
-  **Cuts you off:** lower it, or raise `silence_seconds`.
-- **It hears itself:** use headphones, or set `follow_up_seconds: 0`.
-- **"Can't reach Ollama":** check `curl http://localhost:11434/api/tags`.
-- **Slow answers:** use a smaller Whisper model (`tiny.en`) and LLM. On an
-  NVIDIA GPU, set `stt.device: cuda` and `compute_type: float16`.
-- **`Fatal Python error: none_dealloc: deallocating None`:** PySide6 6.12.0 has a
-  reference-leak bug that crashes on Python 3.10/3.11. Fix it with
-  `.venv/bin/pip install "PySide6>=6.5,<6.12"` (`requirements.txt` already pins this).
+The Windows workflow uses Windows Server 2022 and the Visual Studio 2022 MSVC toolchain. It runs:
 
-## 🧩 How it works
+```powershell
+.\scripts\build_windows.ps1
+```
 
-| File | What it does |
+The output is `dist/release/Jarvis-Windows-x64.zip`. The ZIP contains the executable and its runtime files; distribute the whole archive, not the EXE by itself.
+
+### Android ARM64 APK
+
+The Android workflow uses Ubuntu 22.04, JDK 17, PySide6 Android deployment tooling, and the Android SDK/NDK toolchain. The build script is:
+
+```bash
+bash android_app/build-apk.sh
+```
+
+The current pipeline produces a debug APK for ARM64 testing/sideloading.
+
+## Releases and CI/CD
+
+The GitHub Actions workflow builds the supported platform artifacts and publishes a GitHub Release for version tags matching `v*`.
+
+The release pipeline is designed to:
+
+1. Validate the source and build Linux, Windows, and Android targets.
+2. Stop before publication if any required platform build fails.
+3. Collect the artifacts produced by the successful build jobs.
+4. Create or update the GitHub Release for the version tag and attach the platform files.
+
+Use version tags such as `v0.2.0` for release builds. Release notes are generated from categorized commit subjects:
+
+| Commit prefix | Release notes section |
 |---|---|
-| [`buddy.py`](buddy.py) | entry point: loads the config, opens the window, starts the voice thread |
-| [`eyes.py`](eyes.py) | the animated eyes window (PySide6, drawn with QPainter at 60 fps) |
-| [`brain.py`](brain.py) | wake word → speech-to-text → Ollama → text-to-speech pipeline (background thread) |
-| [`config.yaml`](config.yaml) | all settings |
-| [`setup.sh`](setup.sh) / [`run.sh`](run.sh) | install and launch |
+| `feat:` | Added |
+| `fix:` | Fixed |
+| `improve:` | Improved |
+| `perf:` | Improved |
 
-The voice pipeline runs in its own thread and sends Qt signals to the window
-(mood, captions, "speaking"), so the animation never stutters while models run.
-The LLM reply is streamed and split into sentences. Each sentence is synthesized
-and played as soon as it is complete, and the mouth-like "pulse" of the eyes
-follows the loudness of the voice.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for branch and commit conventions.
 
-## 🙏 Built with
+## Project structure
 
-- [openWakeWord](https://github.com/dscripka/openWakeWord): wake word detection
-- [faster-whisper](https://github.com/SYSTRAN/faster-whisper): speech-to-text
-- [Ollama](https://ollama.com): local LLM runtime
-- [Piper](https://github.com/rhasspy/piper): text-to-speech
-- [PySide6](https://doc.qt.io/qtforpython-6/): the window and eyes
+| Path | Purpose |
+|---|---|
+| `jarvis_ui.py` | Current desktop GUI entry point |
+| `buddy.py` | Compatibility/legacy application entry point |
+| `brain.py` | Assistant conversation and voice-processing logic |
+| `agent_tools.py` | File, web, command, service, and package-manager tools |
+| `platform_adapter.py` | OS detection and platform-specific capabilities/command handling |
+| `jarvis_remote_api.py` | Remote/core API functionality |
+| `eyes.py` | Legacy animated-eyes interface component |
+| `config.yaml` | Main assistant configuration |
+| `ui/qml/` | Desktop and mobile QML interface |
+| `android_app/` | Android application, backend, QML, and build configuration |
+| `scripts/` | Validation and desktop packaging scripts |
+| `.github/workflows/` | GitHub Actions workflows |
+| `BUILD_MATRIX.md` | Supported release targets and build details |
 
-## 📄 License
+## Troubleshooting
 
-[MIT](LICENSE)
+### Windows ZIP contains another ZIP
+
+The expected release archive is `Jarvis-Windows-x64.zip`. Extract it once. The extracted directory should contain `Jarvis.exe` and the accompanying runtime files. If you see another ZIP instead of the application files, verify that you downloaded the asset named `Jarvis-Windows-x64.zip` from this repository's Releases page and report the release version and archive listing in an issue.
+
+### JARVIS cannot hear the wake word
+
+- Check that the correct microphone is selected in the operating system and JARVIS configuration.
+- Check the configured wake-word name and detection threshold.
+- Make sure another application is not exclusively using the microphone.
+- Restart JARVIS after changing audio or wake-word settings.
+
+### Language model is unavailable
+
+- Confirm that the configured model service is running and reachable.
+- Verify the model name and endpoint in `config.yaml`.
+- Make sure the model has been downloaded by the runtime you use.
+
+### A tool is unavailable on the current OS
+
+Check the platform capability information. Some tools are intentionally unavailable on Android and may depend on installed utilities or permissions on Linux and Windows.
+
+### Build fails
+
+- Read the first failing step in the GitHub Actions log.
+- Check that the required build dependencies and toolchain versions match the workflow.
+- For Windows, verify that the MSVC environment is initialized and `dumpbin` is available.
+- For Android, check the JDK, SDK/NDK provisioning, and PySide6 Android deployment logs.
+
+## Contributing
+
+Contributions, bug reports, and suggestions are welcome. Before opening a pull request, read [`CONTRIBUTING.md`](CONTRIBUTING.md) and follow the project's branch, commit, and code-quality conventions.
+
+## License
+
+This project is distributed under the license in [`LICENSE`](LICENSE).
