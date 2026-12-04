@@ -346,6 +346,65 @@ if grep -Eiq '(^|[[:space:]])(from[[:space:]]+brain[[:space:]]+import|import[[:s
 fi
 
 cd "$APP_DIR"
+
+# pyside6-android-deploy invokes Buildozer as "python -m buildozer", which
+# bypasses the executable wrapper above. Therefore patch and invalidate the
+# recipe cache here, before the deploy tool imports python-for-android recipes.
+python3 - "$APP_DIR/deployment/recipes" "$APP_DIR/.buildozer/android/platform/python-for-android/pythonforandroid/recipes" <<'PATCH_ACTIVE_RECIPES'
+from pathlib import Path
+import re
+import shutil
+import sys
+
+roots = [Path(arg) for arg in sys.argv[1:]]
+copy_pattern = re.compile(
+    r'''(?m)^(?P<indent>[ \\t]*)shutil\\.copyfile\\(\\s*
+        lib_dir\\.parent\\.parent\\s*/\\s*f?["']QtQuickLayouts\\.abi3\\.so["']\\s*,
+        \\s*Path\\(self\\.ctx\\.get_libs_dir\\(arch\\.arch\\)\\)\\s*/\\s*f?["']QtQuickLayouts\\.abi3\\.so["']
+        \\s*\\)''',
+    re.VERBOSE,
+)
+replacement = (
+    "{indent}quick_layouts_binding = lib_dir.parent.parent / 'QtQuickLayouts.abi3.so'\\n"
+    "{indent}if quick_layouts_binding.is_file():\\n"
+    "{indent}    shutil.copyfile(\\n"
+    "{indent}        quick_layouts_binding,\\n"
+    "{indent}        Path(self.ctx.get_libs_dir(arch.arch)) / quick_layouts_binding.name,\\n"
+    "{indent}    )\\n"
+    "{indent}else:\\n"
+    "{indent}    info('Skipping optional QtQuickLayouts Python binding; Qt runtime libraries were copied from the wheel')"
+)
+found = 0
+for root in roots:
+    if not root.is_dir():
+        continue
+    for recipe in root.rglob("__init__.py"):
+        try:
+            source = recipe.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            continue
+        if "QtQuickLayouts.abi3.so" not in source:
+            continue
+        source, count = copy_pattern.subn(
+            lambda match: replacement.format(indent=match.group("indent")),
+            source,
+        )
+        if "quick_layouts_binding.is_file()" not in source or re.search(
+            r"shutil\\.copyfile\\(\\s*lib_dir\\.parent\\.parent\\s*/\\s*f?['\"]QtQuickLayouts\\.abi3\\.so['\"]",
+            source,
+        ):
+            raise SystemExit(f"Unsafe QtQuickLayouts recipe remains: {recipe}")
+        # Always rewrite the source and clear bytecode so stale same-size/same-
+        # timestamp pyc files cannot restore the old unconditional copy.
+        recipe.write_text(source, encoding="utf-8")
+        for cache_dir in recipe.parent.rglob("__pycache__"):
+            shutil.rmtree(cache_dir, ignore_errors=True)
+        print(f"Verified active QtQuickLayouts recipe (replacements={count}): {recipe}")
+        found += 1
+if not found:
+    raise SystemExit("No QtQuickLayouts recipe found before Android deploy; refusing to build.")
+PATCH_ACTIVE_RECIPES
+
 "$PY" -m py_compile main.py android_backend.py
 "$DEPLOY" --config-file "$APP_DIR/pysidedeploy.spec" \
   --name Jarvis \
