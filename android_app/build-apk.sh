@@ -390,7 +390,7 @@ for root in roots:
             source,
         )
         if "quick_layouts_binding.is_file()" not in source or re.search(
-            r"shutil\\.copyfile\\(\\s*lib_dir\\.parent\\.parent\\s*/\\s*f?['\"]QtQuickLayouts\\.abi3\\.so['\"]",
+            r"shutil\.copyfile\(\s*lib_dir\.parent\.parent\s*/\s*f?['\"]QtQuickLayouts\.abi3\.so['\"]",
             source,
         ):
             raise SystemExit(f"Unsafe QtQuickLayouts recipe remains: {recipe}")
