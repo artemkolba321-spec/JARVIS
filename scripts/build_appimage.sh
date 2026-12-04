@@ -82,11 +82,14 @@ fi
 cp "$APPDIR/usr/share/icons/hicolor/512x512/apps/jarvis.svg" "$APPDIR/jarvis.svg"
 # AppImage desktop integration expects a raster icon too. Render the exact
 # existing QML header mark (≋), not a newly invented replacement logo.
-"$PY" - <<'PYICON'
+QT_QPA_PLATFORM=offscreen "$PY" - <<'PYICON'
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QImage, QPainter
+from PySide6.QtGui import QGuiApplication, QImage, QPainter
 from PySide6.QtSvg import QSvgRenderer
 from pathlib import Path
+
+# QSvgRenderer/QFontDatabase need a GUI application even for headless CI rendering.
+app = QGuiApplication([])
 src = Path("dist/Jarvis.AppDir/jarvis.svg")
 out = Path("dist/Jarvis.AppDir/jarvis.png")
 renderer = QSvgRenderer(str(src))
