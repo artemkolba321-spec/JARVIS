@@ -29,6 +29,11 @@ if not isinstance(data.get("revision"), str) or len(data["revision"]) != 40:
     raise SystemExit("Hugging Face revision must be pinned to a full 40-character commit")
 if data.get("file_size_bytes") != 5027783488:
     raise SystemExit("Unexpected model file size; refresh the manifest from Hugging Face metadata")
+if data.get("sha256") != "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785":
+    raise SystemExit("Unexpected model SHA-256; refresh the manifest from Hugging Face metadata")
+expected_url = "https://huggingface.co/" + data["model_id"] + "/resolve/" + data["revision"] + "/" + data["filename"]
+if data.get("download_url") != expected_url:
+    raise SystemExit("Model download URL must use the pinned revision and exact filename")
 
 print("PASS: Qwen3-8B GGUF model source and quantization are configured")
-print("NOTE: production download still requires a pinned HF revision, size/hash verification and resumable transfer")
+print("NOTE: production download still requires size/hash verification and resumable transfer")
