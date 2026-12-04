@@ -72,12 +72,12 @@ class PySideRecipe(PythonRecipe):
                         Path(self.ctx.get_libs_dir(arch.arch)) / "libpyside6qml.abi3.so")
           # noqa: E999
           # noqa: E999
-        shutil.copyfile(lib_dir.parent.parent / f"QtQuickLayouts.abi3.so",
-                        Path(self.ctx.get_libs_dir(arch.arch)) / "QtQuickLayouts.abi3.so")
-          # noqa: E999
-          # noqa: E999
         shutil.copyfile(lib_dir.parent.parent / f"QtQuickControls2.abi3.so",
                         Path(self.ctx.get_libs_dir(arch.arch)) / "QtQuickControls2.abi3.so")
+          # noqa: E999
+          # noqa: E999
+        shutil.copyfile(lib_dir.parent.parent / f"QtQuickLayouts.abi3.so",
+                        Path(self.ctx.get_libs_dir(arch.arch)) / "QtQuickLayouts.abi3.so")
           # noqa: E999
           # noqa: E999
 
