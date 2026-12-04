@@ -306,7 +306,7 @@ for root in roots:
         # interpreter cannot execute an older compiled version of this recipe.
         has_guard = "quick_layouts_binding.is_file()" in source
         has_unconditional = bool(re.search(
-            r"(?s)shutil\\.copyfile\\(\\s*lib_dir\\.parent\\.parent\\s*/\\s*f?['\\\"]QtQuickLayouts\\.abi3\\.so['\\\"]",
+            r"(?s)shutil\.copyfile\(\s*lib_dir\.parent\.parent\s*/\s*f?['\"]QtQuickLayouts\.abi3\.so['\"]",
             source,
         ))
         if has_guard and not has_unconditional:
