@@ -25,8 +25,10 @@ for key in ("source", "download_url"):
     if parsed.scheme != "https" or parsed.netloc != "huggingface.co":
         raise SystemExit(f"{key} must be an HTTPS Hugging Face URL")
 
-if not data.get("revision") or data["revision"] == "main":
-    raise SystemExit("Pin a Hugging Face commit revision before shipping a production downloader")
+if not isinstance(data.get("revision"), str) or len(data["revision"]) != 40:
+    raise SystemExit("Hugging Face revision must be pinned to a full 40-character commit")
+if data.get("file_size_bytes") != 5027783488:
+    raise SystemExit("Unexpected model file size; refresh the manifest from Hugging Face metadata")
 
 print("PASS: Qwen3-8B GGUF model source and quantization are configured")
 print("NOTE: production download still requires a pinned HF revision, size/hash verification and resumable transfer")
