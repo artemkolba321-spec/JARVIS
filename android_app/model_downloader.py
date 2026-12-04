@@ -44,6 +44,8 @@ class ModelDownloader:
         )
         if self.manifest["download_url"] != expected:
             raise ModelDownloadError("Model URL is not pinned to the declared Hugging Face revision")
+        if Path(self.manifest["filename"]).name != self.manifest["filename"] or self.manifest["filename"] in {".", ".."}:
+            raise ModelDownloadError("Model filename must be a plain file name")
         if len(self.manifest["revision"]) != 40:
             raise ModelDownloadError("Model revision must be a full commit SHA")
         if len(self.manifest["sha256"]) != 64:
