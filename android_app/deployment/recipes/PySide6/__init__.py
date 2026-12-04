@@ -76,8 +76,16 @@ class PySideRecipe(PythonRecipe):
                         Path(self.ctx.get_libs_dir(arch.arch)) / "QtQuickControls2.abi3.so")
           # noqa: E999
           # noqa: E999
-        shutil.copyfile(lib_dir.parent.parent / f"QtQuickLayouts.abi3.so",
-                        Path(self.ctx.get_libs_dir(arch.arch)) / "QtQuickLayouts.abi3.so")
+        # Some official Android wheels ship the Qt Quick Layouts runtime
+        # without the optional Python extension binding. Copy it only when present.
+        quick_layouts_binding = lib_dir.parent.parent / "QtQuickLayouts.abi3.so"
+        if quick_layouts_binding.is_file():
+            shutil.copyfile(
+                quick_layouts_binding,
+                Path(self.ctx.get_libs_dir(arch.arch)) / quick_layouts_binding.name,
+            )
+        else:
+            info("Skipping optional QtQuickLayouts Python binding; Qt runtime libraries were copied from the wheel")
           # noqa: E999
           # noqa: E999
 
