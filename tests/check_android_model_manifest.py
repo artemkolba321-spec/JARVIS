@@ -36,4 +36,4 @@ if data.get("download_url") != expected_url:
     raise SystemExit("Model download URL must use the pinned revision and exact filename")
 
 print("PASS: Qwen3-8B GGUF model source and quantization are configured")
-print("NOTE: production download still requires size/hash verification and resumable transfer")
+print("NOTE: resumable SHA-256-verified downloader exists; app startup and local inference integration remain in progress")
