@@ -133,6 +133,7 @@ jobs:
           python -m py_compile android_app/main.py android_app/android_backend.py
           python tests/check_android_project.py
           python tests/check_android_build_contract.py
+          python tests/check_android_model_manifest.py
       - name: Build ARM64 APK with official Qt deploy tool
         run: bash android_app/build-apk.sh
       - uses: actions/upload-artifact@v4
