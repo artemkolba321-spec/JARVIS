@@ -290,17 +290,35 @@ for root in roots:
         if "QtQuickLayouts.abi3.so" not in source:
             continue
         searched.append(str(recipe))
-        if "quick_layouts_binding.is_file()" in source:
-            already_patched.append(str(recipe))
-            continue
+        # Do not trust a marker comment/variable alone: a cached or locally
+        # modified recipe can contain both a guard and an older unconditional
+        # copy. Always remove the unconditional copy wherever it occurs.
         updated, count = pattern.subn(
             lambda match: replacement.format(indent=match.group("indent")),
             source,
-            count=1,
         )
         if count:
             recipe.write_text(updated, encoding="utf-8")
+            source = updated
             patched.append(str(recipe))
+
+        # Buildozer/p4a caches recipe bytecode between runs. Remove it so the
+        # interpreter cannot execute an older compiled version of this recipe.
+        has_guard = "quick_layouts_binding.is_file()" in source
+        has_unconditional = bool(re.search(
+            r"(?s)shutil\\.copyfile\\(\\s*lib_dir\\.parent\\.parent\\s*/\\s*f?['\\\"]QtQuickLayouts\\.abi3\\.so['\\\"]",
+            source,
+        ))
+        if has_guard and not has_unconditional:
+            already_patched.append(str(recipe))
+            for cache_dir in recipe.parent.rglob("__pycache__"):
+                import shutil
+                shutil.rmtree(cache_dir, ignore_errors=True)
+        else:
+            raise SystemExit(
+                f"QtQuickLayouts recipe is not safely guarded: {recipe}; "
+                f"patched={count}, guard={has_guard}, unconditional={has_unconditional}"
+            )
 
 if not patched and not already_patched:
     raise SystemExit(
