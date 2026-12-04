@@ -7,7 +7,6 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
-from urllib.parse import urlparse
 
 from android_app.model_downloader import ModelDownloader, ModelDownloadError
 
@@ -48,10 +47,6 @@ class DownloaderTests(unittest.TestCase):
             "file_size_bytes": len(PAYLOAD), "sha256": DIGEST,
         }
         self.manifest.write_text(json.dumps(data), encoding="utf-8")
-        self.original_url = data["download_url"]
-        data["download_url"] = f"http://127.0.0.1:{port}/fixture.gguf"
-        # Test-only URL override is supplied after constructor validation.
-        self.manifest.write_text(json.dumps({**data, "download_url": self.original_url}), encoding="utf-8")
         self.downloader = ModelDownloader(self.manifest)
         self.downloader.manifest["download_url"] = f"http://127.0.0.1:{port}/fixture.gguf"
 
@@ -65,6 +60,23 @@ class DownloaderTests(unittest.TestCase):
         self.assertEqual(target.read_bytes(), PAYLOAD)
         self.assertFalse(target.with_name(target.name + ".part").exists())
         self.assertTrue(self.downloader.is_installed(self.root / "models"))
+
+    def test_interrupted_download_resumes_from_partial_file(self):
+        calls = {"count": 0}
+        def cancel_after_first_chunk():
+            calls["count"] += 1
+            return calls["count"] > 1
+
+        model_dir = self.root / "resumed"
+        with self.assertRaises(ModelDownloadError):
+            self.downloader.download(model_dir, cancelled=cancel_after_first_chunk)
+        partial = model_dir / "fixture.gguf.part"
+        self.assertGreater(partial.stat().st_size, 0)
+        self.assertLess(partial.stat().st_size, len(PAYLOAD))
+
+        target = self.downloader.download(model_dir)
+        self.assertEqual(target.read_bytes(), PAYLOAD)
+        self.assertFalse(partial.exists())
 
     def test_bad_hash_is_rejected(self):
         self.downloader.manifest["sha256"] = "0" * 64
