@@ -158,6 +158,28 @@ echo "Provisioning Android SDK and NDK through the Qt helper ..."
 (cd "$SETUP" && "$SETUP_VENV/bin/python" tools/cross_compile_android/main.py \
   --download-only --skip-update --auto-accept-license)
 
+# pysidedeploy.spec can contain absolute SDK/NDK paths from another machine.
+# Point deployment at the toolchain provisioned for this runner/user.
+python3 - "$APP_DIR/pysidedeploy.spec" "$HOME/.pyside6_android_deploy" "$APP_DIR" <<'PATCH_DEPLOY_PATHS'
+from configparser import ConfigParser
+from pathlib import Path
+import sys
+
+spec, toolchain_root, app_dir = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+config = ConfigParser(interpolation=None)
+config.read(spec, encoding="utf-8")
+if not config.has_section("buildozer"):
+    config.add_section("buildozer")
+buildozer = config["buildozer"]
+buildozer["ndk_path"] = str(toolchain_root / "android-ndk" / "android-ndk-r28c")
+buildozer["sdk_path"] = str(toolchain_root / "android-sdk")
+buildozer["recipe_dir"] = str(app_dir / "deployment" / "recipes")
+buildozer["jars_dir"] = str(app_dir / "deployment" / "jar" / "PySide6" / "jar")
+with spec.open("w", encoding="utf-8") as stream:
+    config.write(stream)
+print(f"Using Android SDK/NDK provisioned under {toolchain_root}")
+PATCH_DEPLOY_PATHS
+
 # Intercept the deploy tool's Buildozer invocation so the Android application
 # metadata is deterministic (package id, portrait, INTERNET permission, API levels).
 WRAPPER_DIR="$HOME/.cache/jarvis/android-build-tools"
