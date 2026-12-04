@@ -1,47 +1,134 @@
+
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Set-Location $Root
 
 $Python = (Get-Command python -ErrorAction Stop).Source
-$Required = @('agent_tools.py', 'brain.py', 'config.yaml', 'ui/qml/Desktop.qml')
+
+Write-Host "=== Jarvis Windows Build ==="
+
+# 1. Check required source files
+$Required = @(
+    'agent_tools.py',
+    'brain.py',
+    'config.yaml',
+    'ui/qml/Desktop.qml'
+)
+
 foreach ($File in $Required) {
-    if (!(Test-Path $File)) { throw "Required Jarvis file missing: $File" }
+    if (!(Test-Path $File)) {
+        throw "Required Jarvis file missing: $File"
+    }
 }
 
-# Use the new QML GUI entry point where available; retain buddy.py compatibility.
-if (Test-Path 'jarvis_ui.py') { $Entry = 'jarvis_ui.py' }
-elseif (Test-Path 'buddy.py') { $Entry = 'buddy.py' }
-else { throw 'Neither jarvis_ui.py nor buddy.py exists.' }
+if (Test-Path 'jarvis_ui.py') {
+    $Entry = 'jarvis_ui.py'
+}
+elseif (Test-Path 'buddy.py') {
+    $Entry = 'buddy.py'
+}
+else {
+    throw 'Neither jarvis_ui.py nor buddy.py exists.'
+}
 
 if (!(Get-Command dumpbin -ErrorAction SilentlyContinue)) {
-    throw 'dumpbin is not on PATH. The workflow must initialize MSVC with ilammy/msvc-dev-cmd.'
+    throw 'dumpbin is not on PATH. Initialize MSVC with ilammy/msvc-dev-cmd.'
 }
 
+# 2. Clean previous build output
+Write-Host "Cleaning previous build..."
+
+if (Test-Path 'dist') {
+    Remove-Item 'dist' -Recurse -Force
+}
+
+if (Test-Path 'build') {
+    Remove-Item 'build' -Recurse -Force
+}
+
+# 3. Validate Python
 & $Python -m py_compile $Entry agent_tools.py brain.py
-if ($LASTEXITCODE -ne 0) { throw 'Python syntax validation failed.' }
+if ($LASTEXITCODE -ne 0) {
+    throw 'Python syntax validation failed.'
+}
 
+# 4. Prepare deployment specification
 & $Python 'scripts/prepare_deploy_spec.py' $Entry
-if ($LASTEXITCODE -ne 0) { throw 'Could not prepare pysidedeploy.spec.' }
-
-& pyside6-deploy -c pysidedeploy.spec --force --mode standalone --keep-deployment-files --verbose
-if ($LASTEXITCODE -ne 0) { throw 'pyside6-deploy failed.' }
-
-$Exe = Get-ChildItem -Path 'dist' -Filter 'Jarvis.exe' -File -Recurse | Select-Object -First 1
-if (!$Exe) {
-    $Exe = Get-ChildItem -Path 'dist' -Filter '*.exe' -File -Recurse | Select-Object -First 1
+if ($LASTEXITCODE -ne 0) {
+    throw 'Could not prepare pysidedeploy.spec.'
 }
-if (!$Exe) { throw 'No executable was produced under dist/.' }
 
-$AppDir = $Exe.Directory.FullName
+# 5. Build single-file application
+Write-Host "Building Jarvis in onefile mode..."
+
+& pyside6-deploy -c pysidedeploy.spec --force --mode onefile --keep-deployment-files --verbose
+
+if ($LASTEXITCODE -ne 0) {
+    throw 'pyside6-deploy onefile build failed.'
+}
+
+# 6. Find the newly built executable
+$ExeCandidates = @(
+    Get-ChildItem -Path 'dist' -Filter 'Jarvis.exe' -File -Recurse
+)
+
+if ($ExeCandidates.Count -eq 0) {
+    $ExeCandidates = @(
+        Get-ChildItem -Path 'dist' -Filter '*.exe' -File -Recurse
+    )
+}
+
+if ($ExeCandidates.Count -eq 0) {
+    throw 'No executable was produced under dist/.'
+}
+
+if ($ExeCandidates.Count -gt 1) {
+    throw 'Multiple EXE files found. Please check the deployment output.'
+}
+
+$Exe = $ExeCandidates[0]
+
+Write-Host "Selected executable: $($Exe.FullName)"
+
+# 7. Create clean release directory
 $ReleaseDir = Join-Path $Root 'dist/release'
-New-Item -ItemType Directory -Force -Path $ReleaseDir | Out-Null
-$Zip = Join-Path $ReleaseDir 'Jarvis-Windows-x64.zip'
-if (Test-Path $Zip) { Remove-Item $Zip -Force }
-Compress-Archive -Path (Join-Path $AppDir '*') -DestinationPath $Zip -CompressionLevel Optimal
+$AppDir = Join-Path $ReleaseDir 'Jarvis'
 
-# Verify that the archive contains the executable.
-$Listing = & tar -tf $Zip
-if ($LASTEXITCODE -ne 0 -or !($Listing | Where-Object { $_ -match '\.exe$' })) {
-    throw 'Windows ZIP integrity check failed or EXE is absent.'
+New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
+
+# Copy ONLY the executable
+Copy-Item -Path $Exe.FullName -Destination (Join-Path $AppDir 'Jarvis.exe')
+
+# 8. Create ZIP with a Jarvis folder
+$Zip = Join-Path $ReleaseDir 'Jarvis-Windows-x64.zip'
+
+if (Test-Path $Zip) {
+    Remove-Item $Zip -Force
 }
-Write-Host "[OK] Windows package created: $Zip"
+
+Compress-Archive `
+    -Path $AppDir `
+    -DestinationPath $Zip `
+    -CompressionLevel Optimal
+
+# 9. Verify archive structure
+$Listing = @(tar -tf $Zip)
+
+if ($LASTEXITCODE -ne 0) {
+    throw 'ZIP integrity check failed.'
+}
+
+if (!($Listing -contains 'Jarvis/Jarvis.exe')) {
+    throw 'Jarvis.exe is missing from the expected archive folder.'
+}
+
+if ($Listing.Count -ne 1) {
+    throw "Unexpected files found in archive: $($Listing -join ', ')"
+}
+
+Write-Host ""
+Write-Host "[OK] Windows package created:"
+Write-Host $Zip
+Write-Host ""
+Write-Host "Archive contents:"
+$Listing | ForEach-Object { Write-Host "  $_" }
