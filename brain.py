@@ -18,6 +18,7 @@ import sounddevice as sd
 
 from eyes import MOODS
 from agent_tools import agent_chat
+from command_manager import CommandManager
 
 log = logging.getLogger("buddy")
 
@@ -86,6 +87,7 @@ class Brain(threading.Thread):
         self.ui = ui                    # Bridge with mood / caption / speaking signals
         self.set_amp = set_amp
         self.base_dir = Path(base_dir)
+        self.commands = CommandManager(self.base_dir)
         self.talk_now = threading.Event()
         self.muted = False
         self.mic_q = queue.Queue()
@@ -334,6 +336,27 @@ class Brain(threading.Thread):
 
     # ---------------------------------------------------------- talking back
     def reply(self, user_text):
+        command = self.commands.dispatch(user_text)
+        if command is not None:
+            answer = str(command.get("response") or "Готово.")
+            speak_q = queue.Queue()
+            speaker = threading.Thread(target=self.speaker, args=(speak_q,), daemon=True)
+            speaker.start()
+            for sentence in re.split(r"(?<=[.!?])\\s+", answer.strip()):
+                if sentence:
+                    for tag in TAG_RE.findall(sentence):
+                        if tag.lower() in MOODS:
+                            speak_q.put(("mood", tag.lower()))
+                    spoken = clean_for_speech(sentence)
+                    if spoken:
+                        speak_q.put(("say", spoken))
+            speak_q.put(None)
+            speaker.join()
+            log.info("YAML command result: %s", answer)
+            if command.get("shutdown"):
+                self.ui.shutdown.emit()
+            return
+
         llm = self.cfg["llm"]
         now = datetime.datetime.now().strftime("%A %d %B %Y, %H:%M")
         system = (
