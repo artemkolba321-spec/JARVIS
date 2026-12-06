@@ -1,0 +1,10 @@
+name: shutdown
+type: shutdown
+
+triggers:
+  - отключи питание
+  - выключи jarvis
+  - заверши работу jarvis
+
+# После произнесения ответа приложение JARVIS полностью завершится.
+response: "Хорошо, завершаю работу JARVIS."
