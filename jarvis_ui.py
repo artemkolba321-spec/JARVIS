@@ -28,6 +28,7 @@ class Bridge(QObject):
     caption = Signal(str, float)
     speaking = Signal(bool)
     amplitude = Signal(float)
+    shutdown = Signal()
 
 
 class GGUFImportWorker(QThread):
@@ -400,6 +401,7 @@ def launch_qml(app, cfg, args):
     app.setQuitOnLastWindowClosed(False)
 
     bridge = Bridge()
+    bridge.shutdown.connect(app.quit)
     backend = JarvisBackend(bridge, cfg, args.config)
     ui_variant = getattr(args, "ui", "desktop")
     qml_file = QML_FILES.get(ui_variant, QML_FILES["desktop"])
