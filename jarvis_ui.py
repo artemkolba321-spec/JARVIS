@@ -9,13 +9,14 @@ import subprocess
 
 import requests
 import yaml
-from PySide6.QtCore import QObject, Property, Signal, Slot, QSignalBlocker, QUrl, QThread, QSize
+from PySide6.QtCore import QObject, Property, Signal, Slot, QSignalBlocker, QUrl, QThread, QSize, QStandardPaths
 from PySide6.QtGui import QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtWidgets import QMenu, QStyle, QSystemTrayIcon, QFileDialog
 
 from brain import Brain
 from weather import load_api_key, save_api_key
+from todo_manager import TodoManager
 
 log = logging.getLogger("buddy.ui")
 HERE = Path(__file__).resolve().parent
@@ -30,6 +31,8 @@ class Bridge(QObject):
     speaking = Signal(bool)
     amplitude = Signal(float)
     shutdown = Signal()
+    todoOpenRequested = Signal()
+    todoChanged = Signal()
 
 
 class GGUFImportWorker(QThread):
@@ -93,10 +96,13 @@ class JarvisBackend(QObject):
     weatherSettingsChanged = Signal()
     talkRequested = Signal()
     muteRequested = Signal(bool)
+    todoChanged = Signal()
+    todoOpenRequested = Signal()
 
-    def __init__(self, bridge, cfg, config_path):
+    def __init__(self, bridge, cfg, config_path, todo_manager):
         super().__init__()
         self._cfg = cfg
+        self._todo_manager = todo_manager
         self._config_path = Path(config_path).expanduser().resolve()
         self._mood = "sleepy"
         self._caption = "Запускаю локальный интеллект…"
@@ -123,8 +129,40 @@ class JarvisBackend(QObject):
         bridge.caption.connect(self.setCaption)
         bridge.speaking.connect(self.setSpeaking)
         bridge.amplitude.connect(self.setAmplitude)
+        bridge.todoChanged.connect(self.refreshTodoTasks)
+        bridge.todoOpenRequested.connect(self.requestTodoOpen)
         self.refreshInputDevices()
         self.refreshModels()
+
+    @Property("QVariantList", notify=todoChanged)
+    def todoTasks(self):
+        return self._todo_manager.list_tasks()
+
+    @Slot()
+    def refreshTodoTasks(self):
+        self.todoChanged.emit()
+
+    @Slot()
+    def requestTodoOpen(self):
+        self.todoOpenRequested.emit()
+
+    @Slot(str)
+    def addTodoTask(self, title):
+        try:
+            self._todo_manager.add_task(title)
+            self.refreshTodoTasks()
+        except ValueError as exc:
+            self._set_message(str(exc))
+
+    @Slot(str, bool)
+    def setTodoTaskCompleted(self, task_id, completed):
+        if self._todo_manager.set_completed_by_id(task_id, completed):
+            self.refreshTodoTasks()
+
+    @Slot(str)
+    def removeTodoTask(self, task_id):
+        if self._todo_manager.remove_by_id(task_id):
+            self.refreshTodoTasks()
 
     @Property(str, notify=moodChanged)
     def mood(self):
@@ -451,7 +489,9 @@ def launch_qml(app, cfg, args):
 
     bridge = Bridge()
     bridge.shutdown.connect(app.quit)
-    backend = JarvisBackend(bridge, cfg, args.config)
+    data_dir = Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation))
+    todo_manager = TodoManager(data_dir / "tasks.json")
+    backend = JarvisBackend(bridge, cfg, args.config, todo_manager)
     ui_variant = getattr(args, "ui", "desktop")
     qml_file = QML_FILES.get(ui_variant, QML_FILES["desktop"])
     if not qml_file.is_file():
@@ -522,6 +562,7 @@ def launch_qml(app, cfg, args):
             bridge,
             set_amp=bridge.amplitude.emit,
             base_dir=args.config.resolve().parent,
+            todo_manager=todo_manager,
         )
         brain_ref["brain"] = brain
         brain.start()
