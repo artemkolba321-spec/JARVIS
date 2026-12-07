@@ -7,6 +7,7 @@ import os
 import re
 import sys
 import threading
+import time
 import uuid
 from pathlib import Path
 
@@ -33,6 +34,7 @@ class TodoManager:
         self.path = Path(path or self.default_path()).expanduser()
         self._lock = threading.RLock()
         self._tasks: list[dict] = []
+        self._pending_add_until = 0.0
         self._load()
 
     @staticmethod
@@ -201,12 +203,16 @@ class TodoManager:
             r"(?:что у меня в|покажи мне).*?(?:задачах|списке задач)",
         )
         if any(re.search(pattern, text) for pattern in show_patterns):
+            self._pending_add_until = 0.0
             return True, self.summary(), True
 
-        # A bare add request is still handled locally; ask for the missing title.
+        # A bare add request starts a short-lived follow-up state. The next
+        # spoken phrase can then supply the title without involving the LLM.
         if re.fullmatch(action + r"(?:\s+мне)?\s+задачу", text):
+            self._pending_add_until = time.monotonic() + 25.0
             return True, "Какую задачу добавить?", True
         if re.fullmatch(action + r"\s+(?:в\s+)?" + r"(?:мой\s+)?" + todo_name, text):
+            self._pending_add_until = time.monotonic() + 25.0
             return True, "Какую задачу добавить в список?", True
 
         add_patterns = (
@@ -220,11 +226,28 @@ class TodoManager:
         title = next((match.group(1) for pattern in add_patterns
                       if (match := re.match(pattern, text))), None)
         if title:
+            self._pending_add_until = 0.0
             try:
                 task = self.add_task(title)
             except ValueError as exc:
                 return True, str(exc), True
             return True, f"Добавил задачу: {task['title']}.", True
+
+        # If the previous turn explicitly asked for a task title, consume this
+        # short follow-up locally. Never send it to the general-purpose LLM.
+        if self._pending_add_until and time.monotonic() <= self._pending_add_until:
+            if re.fullmatch(r"(?:отмена|отмени|не надо|забудь|cancel)", text):
+                self._pending_add_until = 0.0
+                return True, "Хорошо, не добавляю задачу.", False
+            if not re.match(r"^(?:что|почему|зачем|когда|где|сколько|погода|открой|покажи|удали|убери|отмени|отметь)\\b", text):
+                self._pending_add_until = 0.0
+                try:
+                    task = self.add_task(text)
+                except ValueError as exc:
+                    return True, str(exc), True
+                return True, f"Добавил задачу: {task['title']}.", True
+        elif self._pending_add_until:
+            self._pending_add_until = 0.0
 
         match = re.match(r"^(?:(?:jarvis|джарвис)\s+)?(?:убери|удали)\s+задачу\s*[:,-]?\s*(.+)$", text)
         if match:
