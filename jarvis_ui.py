@@ -295,7 +295,7 @@ class JarvisBackend(QObject):
             self._weather_units = units
             self._weather_key_configured = bool(load_api_key())
             self.weatherSettingsChanged.emit()
-            self._set_message("Настройки OpenWeatherMap сохранены.")
+            self._set_message("Настройки сохранены локально. Доступность API-ключа проверится при запросе погоды.")
             return True
         except Exception as exc:
             log.exception("Could not save weather settings")
