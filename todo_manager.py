@@ -239,7 +239,7 @@ class TodoManager:
             if re.fullmatch(r"(?:отмена|отмени|не надо|забудь|cancel)", text):
                 self._pending_add_until = 0.0
                 return True, "Хорошо, не добавляю задачу.", False
-            if not re.match(r"^(?:что|почему|зачем|когда|где|сколько|погода|открой|покажи|удали|убери|отмени|отметь)\\b", text):
+            if not re.match(r"^(?:что|почему|зачем|когда|где|сколько|погода|открой|покажи|удали|убери|отмени|отметь)\b", text):
                 self._pending_add_until = 0.0
                 try:
                     task = self.add_task(text)
