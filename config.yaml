@@ -40,7 +40,7 @@ llm:
 
 tts:
   voice: voices/ru_RU-ruslan-medium.onnx   # Italian: voices/it_IT-paola-medium.onnx
-  speed: 1.0                            # 1.15 = a bit faster
+  speed: 0.7                     # 1.15 = a bit faster
 
 personality: |
   Ты Jarvis — локальный интеллектуальный помощник пользователя на Arch Linux.
