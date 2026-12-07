@@ -53,6 +53,40 @@ class TodoManagerTests(unittest.TestCase):
         self.assertTrue(self.manager.handle_voice("Убери задачу Поиграть в CS")[0])
         self.assertEqual(self.manager.list_tasks(), [])
 
+    def test_natural_add_phrase_without_colon(self):
+        handled, response, should_open = self.manager.handle_voice(
+            "Добавь задачу поработать над Jarvis"
+        )
+        self.assertTrue(handled)
+        self.assertTrue(should_open)
+        self.assertIn("Добавил задачу", response)
+        self.assertEqual(self.manager.list_tasks()[0]["title"], "поработать над jarvis")
+
+    def test_add_to_do_phrase_variants(self):
+        phrases = (
+            "Добавь в список задач подготовить релиз",
+            "Добавь в todo задачу проверить микрофон",
+            "Добавь подготовить README в список задач",
+        )
+        for phrase in phrases:
+            handled, _, should_open = self.manager.handle_voice(phrase)
+            self.assertTrue(handled, phrase)
+            self.assertTrue(should_open, phrase)
+        self.assertEqual(len(self.manager.list_tasks()), 3)
+
+    def test_open_list_phrase_variants(self):
+        for phrase in ("Открой To-Do", "Покажи список задач", "Добавь список задач"):
+            handled, _, should_open = self.manager.handle_voice(phrase)
+            self.assertTrue(handled, phrase)
+            self.assertTrue(should_open, phrase)
+
+    def test_bare_add_task_asks_for_title_and_opens_list(self):
+        handled, response, should_open = self.manager.handle_voice("Добавь задачу")
+        self.assertTrue(handled)
+        self.assertTrue(should_open)
+        self.assertIn("Какую задачу", response)
+        self.assertEqual(self.manager.list_tasks(), [])
+
     def test_ambiguous_partial_title_is_not_deleted(self):
         self.manager.add_task("Сделать видео")
         self.manager.add_task("Сделать видео для YouTube")
