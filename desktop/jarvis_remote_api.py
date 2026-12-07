@@ -237,8 +237,7 @@ def main() -> int:
     workspace = Path.home() / "JarvisWorkspace"
     workspace.mkdir(parents=True, exist_ok=True)
 
-    data_root = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
-    todo_manager = TodoManager(data_root / "Jarvis" / "tasks.json")
+    todo_manager = TodoManager()
     server = JarvisHTTPServer(
         (args.host, args.port), Handler, token=token, cfg=cfg,
         workspace=workspace, todo_manager=todo_manager,
