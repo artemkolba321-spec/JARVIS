@@ -10,6 +10,7 @@ import queue
 import re
 import threading
 import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +20,7 @@ import sounddevice as sd
 from eyes import MOODS
 from agent_tools import agent_chat
 from command_manager import CommandManager
+from weather import format_weather_report, get_current_weather, load_api_key
 
 log = logging.getLogger("buddy")
 
@@ -334,11 +336,59 @@ class Brain(threading.Thread):
         text = " ".join(seg.text.strip() for seg in segments).strip()
         return text if len(text) > 1 else ""
 
+    def build_show_response(self, show):
+        """Build a spoken show from configured weather and RSS sources."""
+        sections = []
+        steps = show.get("steps", [])
+        if "weather" in steps:
+            weather_cfg = self.cfg.get("weather", {})
+            try:
+                current = get_current_weather(
+                    weather_cfg.get("city", ""),
+                    load_api_key(),
+                    weather_cfg.get("units", "imperial"),
+                )
+                sections.append(format_weather_report(current))
+            except (ValueError, requests.RequestException, RuntimeError, KeyError) as exc:
+                log.warning("Morning Show weather unavailable: %s", exc)
+                sections.append("Не удалось получить прогноз погоды. Проверь настройки OpenWeatherMap и подключение к интернету.")
+
+        if "news" in steps:
+            sources = self.cfg.get("news", {}).get("sources", [])
+            headlines = []
+            for source in sources[:5]:
+                if not isinstance(source, str) or not source.strip():
+                    continue
+                try:
+                    response = requests.get(source, timeout=(3.05, 8), headers={"User-Agent": "JARVIS/1.0"})
+                    response.raise_for_status()
+                    root = ET.fromstring(response.content)
+                    titles = []
+                    for node in root.iter():
+                        if node.tag.rsplit("}", 1)[-1].lower() == "title" and node.text:
+                            title = " ".join(node.text.split())
+                            if title and title not in titles:
+                                titles.append(title)
+                    headlines.extend(titles[1:4] if titles and root.tag.lower().endswith("rss") else titles[:3])
+                except (requests.RequestException, ET.ParseError, ValueError):
+                    log.warning("Could not read Morning Show feed: %s", source)
+            if headlines:
+                sections.append("Новости. " + " ".join(headlines[:5]))
+            else:
+                sections.append("Не удалось получить новости. Проверь RSS-источники в config.yaml.")
+
+        if "closing" in steps:
+            sections.append(str(show.get("closing") or "Приятного дня!"))
+        return " ".join(part.strip() for part in sections if part.strip()) or "Утреннее шоу завершено."
+
     # ---------------------------------------------------------- talking back
     def reply(self, user_text):
         command = self.commands.dispatch(user_text)
         if command is not None:
-            answer = str(command.get("response") or "Готово.")
+            answer = (
+                self.build_show_response(command["show"])
+                if command.get("show") else str(command.get("response") or "Готово.")
+            )
             speak_q = queue.Queue()
             speaker = threading.Thread(target=self.speaker, args=(speak_q,), daemon=True)
             speaker.start()
