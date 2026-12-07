@@ -59,6 +59,22 @@ class TodoManagerTests(unittest.TestCase):
         self.assertFalse(self.manager.remove_task("Сделать видео"))
         self.assertEqual(len(self.manager.list_tasks()), 2)
 
+    def test_fuzzy_title_match_handles_small_recognition_errors(self):
+        task = self.manager.add_task("Сделать видео для YouTube")
+        self.assertTrue(self.manager.remove_task("Сделат видео для YouTube"))
+        self.assertEqual(self.manager.list_tasks(), [])
+
+    def test_fuzzy_title_match_does_not_choose_between_similar_tasks(self):
+        self.manager.add_task("Сделать видео для YouTube")
+        self.manager.add_task("Сделать видео для TikTok")
+        self.assertFalse(self.manager.remove_task("Сделат видео"))
+        self.assertEqual(len(self.manager.list_tasks()), 2)
+
+    def test_fuzzy_title_match_does_not_match_unrelated_task(self):
+        self.manager.add_task("Поработать над JARVIS")
+        self.assertFalse(self.manager.remove_task("Купить молоко"))
+        self.assertEqual(len(self.manager.list_tasks()), 1)
+
     def test_empty_task_rejected(self):
         with self.assertRaises(ValueError):
             self.manager.add_task("   ")
