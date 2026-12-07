@@ -17,8 +17,8 @@ def secrets_path() -> Path:
     if os.name == "nt":
         root = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
         return root / "Jarvis" / "secrets.json"
-    if sys_platform := os.environ.get("XDG_CONFIG_HOME"):
-        root = Path(sys_platform).expanduser()
+    if config_home := os.environ.get("XDG_CONFIG_HOME"):
+        root = Path(config_home).expanduser()
     elif __import__("sys").platform == "darwin":
         root = Path.home() / "Library" / "Application Support"
     else:
@@ -77,7 +77,7 @@ def get_current_weather(city: str, api_key: str, units: str = "imperial") -> dic
         raise ValueError("Единицы температуры должны быть metric или imperial.")
     response = requests.get(
         API_URL,
-        params={"q": city, "appid": api_key, "units": units, "lang": "en"},
+        params={"q": city, "appid": api_key, "units": units, "lang": "ru"},
         timeout=(3.05, 10),
     )
     if response.status_code == 401:
@@ -123,7 +123,7 @@ def clothing_advice(weather: dict) -> str:
         advice.append("Подойдёт лёгкая одежда")
     else:
         advice.append("Одевайся по сезону")
-    if any(word in description for word in ("rain", "drizzle", "thunderstorm", "snow")):
+    if any(word in description for word in ("дожд", "морос", "гроза", "снег")):
         advice.append("и не забудь зонт или одежду по осадкам")
     if weather.get("wind_speed", 0) >= (20 if units == "imperial" else 9):
         advice.append("Также учти сильный ветер")
