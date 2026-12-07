@@ -139,7 +139,7 @@ class TodoManager:
             return False, "", False
 
         show_patterns = (
-            r"(?:что у меня|покажи|открой|прочитай|зачитай).*?(?:todo|to do|туду|список задач|тудулист)",
+            r"(?:что у меня|покажи|открой|прочитай|зачитай).*?(?:todo|to do|to-do list|туду|список задач|тудулист)",
             r"(?:что у меня в|покажи мне).*?(?:задачах|списке задач)",
         )
         if any(re.search(pattern, text) for pattern in show_patterns):
