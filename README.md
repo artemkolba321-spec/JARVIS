@@ -35,6 +35,7 @@ The project currently targets **Linux x86_64**, **Windows x64**, and **Android A
 - **Computer tools** — run supported commands and interact with services or package managers on supported desktop platforms, subject to platform capabilities and permissions.
 - **System-tray controls** — control the desktop assistant and mute/disable microphone listening from its interface or tray integration where supported.
 - **Configurable models and voice** — adjust the language model, speech-recognition model, voice, and assistant personality.
+- **Morning Show** — a YAML-triggered spoken briefing with OpenWeatherMap weather, clothing advice, and headlines from configured RSS/Atom feeds.
 - **Cross-platform architecture** — platform-specific operations are isolated behind a platform adapter.
 
 Some features depend on the operating system, installed services, model availability, and configuration. See [Platform support](#platform-support).
@@ -168,6 +169,10 @@ The main configuration file is [`config.yaml`](config.yaml). It stores the setti
 - **Speech recognition:** model, language, device, and compute type.
 - **Language model:** Ollama endpoint, model name, temperature, conversation history, and related options.
 
+### Weather and Morning Show
+
+Configure the OpenWeatherMap API key, city, and temperature units in the JARVIS settings interface. The API key is stored in a per-user local secrets file outside the repository; the city and units are synchronized with `config.yaml`. Add RSS/Atom feed URLs to `news.sources` in `config.yaml` to include headlines in the Morning Show. The sample command is `commands/morning_show.yaml`; say “включи утреннее шоу” to run it. Fahrenheit (`imperial`) is the default; choose Celsius (`metric`) in settings if preferred.
+
 ### Required language model
 
 The recommended model is **Qwen3 8B**. Install it through Ollama:
@@ -260,6 +265,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for branch and commit conventions.
 | `buddy.py` | Compatibility/legacy application entry point |
 | `brain.py` | Assistant conversation and voice-processing logic |
 | `agent_tools.py` | File, web, command, service, and package-manager tools |
+| `weather.py` | OpenWeatherMap client and local API-key storage |
 | `platform_adapter.py` | OS detection and platform-specific capabilities/command handling |
 | `jarvis_remote_api.py` | Remote/core API functionality |
 | `eyes.py` | Legacy animated-eyes interface component |

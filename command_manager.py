@@ -10,7 +10,7 @@ from pathlib import Path
 import yaml
 
 log = logging.getLogger("buddy.commands")
-_ALLOWED_TYPES = {"voice", "terminate", "shutdown", "job"}
+_ALLOWED_TYPES = {"voice", "terminate", "shutdown", "job", "show"}
 
 
 class CommandManager:
@@ -60,6 +60,14 @@ class CommandManager:
                     ):
                         raise ValueError("для job поле command должно быть массивом аргументов процесса")
                     data["command"] = [str(part) for part in command]
+                elif kind == "show":
+                    steps = data.get("steps")
+                    allowed_steps = {"weather", "news", "closing"}
+                    if not isinstance(steps, list) or not steps or any(
+                        step not in allowed_steps for step in steps
+                    ):
+                        raise ValueError("для show поле steps должно содержать weather/news/closing")
+                    data["steps"] = steps
                 loaded.append(data)
             except Exception as exc:
                 log.error("Не удалось загрузить команду %s: %s", path, exc)
@@ -132,6 +140,8 @@ class CommandManager:
                 self.terminate_jobs()
                 response = str(command.get("response") or "Завершаю работу JARVIS.")
                 should_shutdown = True
+            elif kind == "show":
+                return {"response": "", "shutdown": False, "show": command}
         except Exception as exc:
             log.exception("Ошибка команды %s", command["name"])
             response = f"Не удалось выполнить команду «{command['name']}»: {exc}"

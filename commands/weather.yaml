@@ -1,0 +1,9 @@
+name: current_weather
+type: show
+triggers:
+  - какая сегодня погода
+  - какая погода сегодня
+  - какая сейчас погода
+  - расскажи погоду
+steps:
+  - weather

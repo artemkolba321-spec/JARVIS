@@ -70,7 +70,7 @@ jobs:
       - name: Validate Windows source and QML
         shell: pwsh
         run: |
-          python -m py_compile buddy.py jarvis_ui.py brain.py eyes.py agent_tools.py platform_adapter.py
+          python -m py_compile buddy.py jarvis_ui.py brain.py weather.py eyes.py agent_tools.py platform_adapter.py
           python -c "from platform_adapter import PLATFORM; print(PLATFORM.system); print(PLATFORM.capabilities())"
           if (!(Test-Path 'ui/qml/Desktop.qml')) { throw 'Desktop QML missing' }
       - name: Build standalone Windows application

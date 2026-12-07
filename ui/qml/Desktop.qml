@@ -697,6 +697,47 @@ ApplicationWindow {
                 }
 
                 Rectangle { Layout.fillWidth: true; height: 1; color: "#263D4D"; Layout.topMargin: 3; Layout.bottomMargin: 3 }
+                Text { text: "ПОГОДА И MORNING SHOW"; color: "#7698AA"; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.1 }
+                Text { text: jarvis.weatherKeyConfigured ? "API-ключ OpenWeatherMap сохранён" : "API-ключ OpenWeatherMap не задан"; color: jarvis.weatherKeyConfigured ? "#79D8D6" : "#D6A36B"; font.pixelSize: 10 }
+                TextField {
+                    id: weatherApiKeyField
+                    Layout.fillWidth: true
+                    placeholderText: "OpenWeatherMap API key (оставь пустым, чтобы не менять)"
+                    echoMode: TextInput.Password
+                    color: "#E2F4FC"
+                    font.pixelSize: 11
+                    selectByMouse: true
+                    background: Rectangle { radius: 9; color: "#0B1722"; border.color: "#285168" }
+                }
+                TextField {
+                    id: weatherCityField
+                    Layout.fillWidth: true
+                    text: jarvis.weatherCity
+                    placeholderText: "Город, например Riga"
+                    color: "#E2F4FC"
+                    font.pixelSize: 11
+                    selectByMouse: true
+                    background: Rectangle { radius: 9; color: "#0B1722"; border.color: "#285168" }
+                }
+                ComboBox {
+                    id: weatherUnitsCombo
+                    Layout.fillWidth: true
+                    model: ["°F — Fahrenheit", "°C — Celsius"]
+                    Component.onCompleted: currentIndex = jarvis.weatherUnits === "metric" ? 1 : 0
+                    background: Rectangle { radius: 9; color: "#0B1722"; border.color: "#285168" }
+                    contentItem: Text { leftPadding: 10; rightPadding: 28; text: weatherUnitsCombo.displayText; color: "#D7EAF3"; font.pixelSize: 11; verticalAlignment: Text.AlignVCenter }
+                }
+                Button {
+                    Layout.fillWidth: true
+                    text: "СОХРАНИТЬ НАСТРОЙКИ ПОГОДЫ"
+                    onClicked: {
+                        if (jarvis.saveWeatherSettings(weatherApiKeyField.text, weatherCityField.text, weatherUnitsCombo.currentIndex === 0 ? "imperial" : "metric"))
+                            weatherApiKeyField.text = ""
+                    }
+                    background: Rectangle { radius: 10; color: parent.down ? "#15516A" : "#12374A"; border.color: "#2D718B" }
+                    contentItem: Text { text: parent.text; color: "#DDF8FF"; font.pixelSize: 10; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                }
+
                 Text { text: "ИМПОРТ СВОЕЙ МОДЕЛИ GGUF"; color: "#7698AA"; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.1 }
                 Text { text: "Укажи путь к локальному .gguf-файлу. Jarvis добавит его в Ollama как отдельную модель."; color: "#8EAABB"; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 RowLayout {

@@ -1,0 +1,12 @@
+name: morning_show
+type: show
+triggers:
+  - включи утреннее шоу
+  - запусти утреннее шоу
+  - доброе утро джарвис
+  - jarvis morning show
+steps:
+  - weather
+  - news
+  - closing
+closing: "Приятного дня!"
