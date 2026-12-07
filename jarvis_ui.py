@@ -15,6 +15,7 @@ from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtWidgets import QMenu, QStyle, QSystemTrayIcon, QFileDialog
 
 from brain import Brain
+from weather import load_api_key, save_api_key
 
 log = logging.getLogger("buddy.ui")
 HERE = Path(__file__).resolve().parent
@@ -89,6 +90,7 @@ class JarvisBackend(QObject):
     availableModelsChanged = Signal()
     settingsMessageChanged = Signal()
     importRunningChanged = Signal()
+    weatherSettingsChanged = Signal()
     talkRequested = Signal()
     muteRequested = Signal(bool)
 
@@ -112,6 +114,10 @@ class JarvisBackend(QObject):
         self._settings_message = "Изменения применяются после перезапуска Jarvis."
         self._import_running = False
         self._import_worker = None
+        weather_cfg = cfg.get("weather", {})
+        self._weather_city = str(weather_cfg.get("city", ""))
+        self._weather_units = str(weather_cfg.get("units", "imperial"))
+        self._weather_key_configured = bool(load_api_key())
 
         bridge.mood.connect(self.setMood)
         bridge.caption.connect(self.setCaption)
@@ -171,6 +177,18 @@ class JarvisBackend(QObject):
     @Property(bool, notify=importRunningChanged)
     def importRunning(self):
         return self._import_running
+
+    @Property(str, notify=weatherSettingsChanged)
+    def weatherCity(self):
+        return self._weather_city
+
+    @Property(str, notify=weatherSettingsChanged)
+    def weatherUnits(self):
+        return self._weather_units
+
+    @Property(bool, notify=weatherSettingsChanged)
+    def weatherKeyConfigured(self):
+        return self._weather_key_configured
 
     def _set_message(self, message):
         if message != self._settings_message:
@@ -251,6 +269,37 @@ class JarvisBackend(QObject):
         except Exception as exc:
             log.exception("Could not save microphone setting")
             self._set_message(f"Не удалось сохранить микрофон: {exc}")
+            return False
+
+    @Slot(str, str, str, result=bool)
+    def saveWeatherSettings(self, api_key, city, units):
+        city = str(city).strip()
+        units = str(units).strip()
+        api_key = str(api_key).strip()
+        if not city:
+            self._set_message("Укажи город для прогноза погоды.")
+            return False
+        if units not in {"metric", "imperial"}:
+            self._set_message("Выбери корректные единицы температуры.")
+            return False
+        try:
+            if api_key:
+                save_api_key(api_key)
+            elif not load_api_key():
+                self._set_message("Введи API-ключ OpenWeatherMap.")
+                return False
+            self._save_config_value("weather", "city", city)
+            self._save_config_value("weather", "units", units)
+            self._cfg.setdefault("weather", {}).update({"city": city, "units": units})
+            self._weather_city = city
+            self._weather_units = units
+            self._weather_key_configured = bool(load_api_key())
+            self.weatherSettingsChanged.emit()
+            self._set_message("Настройки OpenWeatherMap сохранены.")
+            return True
+        except Exception as exc:
+            log.exception("Could not save weather settings")
+            self._set_message(f"Не удалось сохранить настройки погоды: {exc}")
             return False
 
     @Slot()
