@@ -10,6 +10,8 @@ import threading
 import uuid
 from pathlib import Path
 
+from rapidfuzz import fuzz, process
+
 log = logging.getLogger("buddy.todo")
 
 
@@ -92,14 +94,42 @@ class TodoManager:
             return dict(task)
 
     def _find(self, title: str):
+        """Find a task safely: exact/unique substring first, then conservative fuzzy match."""
         wanted = self._normalize(title)
         if not wanted:
             return None
-        exact = [task for task in self._tasks if self._normalize(task["title"]) == wanted]
+
+        normalized = [(task, self._normalize(task["title"])) for task in self._tasks]
+        exact = [task for task, candidate in normalized if candidate == wanted]
         if len(exact) == 1:
             return exact[0]
-        partial = [task for task in self._tasks if wanted in self._normalize(task["title"])]
-        return partial[0] if len(partial) == 1 else None
+        if len(exact) > 1:
+            return None
+
+        partial = [task for task, candidate in normalized if wanted in candidate]
+        if len(partial) == 1:
+            return partial[0]
+        if len(partial) > 1:
+            return None
+
+        # Fuzzy matching is only useful for reasonably descriptive titles.
+        # Keep a high threshold and require a clear lead to avoid deleting or
+        # completing the wrong task when two titles are similar.
+        if len(wanted) < 6 or not normalized:
+            return None
+        choices = {candidate: task for task, candidate in normalized}
+        matches = process.extract(
+            wanted,
+            list(choices),
+            scorer=fuzz.WRatio,
+            limit=2,
+            score_cutoff=88,
+        )
+        if not matches:
+            return None
+        if len(matches) > 1 and matches[0][1] - matches[1][1] < 8:
+            return None
+        return choices[matches[0][0]]
 
     def remove_task(self, title: str) -> bool:
         with self._lock:
