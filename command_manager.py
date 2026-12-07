@@ -8,9 +8,13 @@ import threading
 from pathlib import Path
 
 import yaml
+from rapidfuzz import fuzz
 
 log = logging.getLogger("buddy.commands")
 _ALLOWED_TYPES = {"voice", "terminate", "shutdown", "job", "show"}
+_FUZZY_TYPES = {"voice", "show"}
+_FUZZY_THRESHOLD = 88
+_FUZZY_AMBIGUITY_MARGIN = 3
 
 
 class CommandManager:
@@ -40,7 +44,7 @@ class CommandManager:
                 kind = str(data.get("type", "")).strip().lower()
                 triggers = data.get("triggers")
                 if not name or kind not in _ALLOWED_TYPES:
-                    raise ValueError("нужны непустое name и type из voice/terminate/shutdown/job")
+                    raise ValueError("нужны непустое name и type из voice/terminate/shutdown/job/show")
                 if not isinstance(triggers, list) or not triggers:
                     raise ValueError("triggers должен быть непустым массивом")
                 if any(not isinstance(item, str) or not item.strip() for item in triggers):
@@ -74,15 +78,72 @@ class CommandManager:
         self.commands = loaded
         log.info("Загружено YAML-команд: %d", len(loaded))
 
+    @staticmethod
+    def _fuzzy_score(trigger: str, phrase: str) -> float:
+        """Compare a trigger with nearby word windows, ignoring surrounding speech."""
+        trigger_words = trigger.split()
+        phrase_words = phrase.split()
+        if not trigger_words or not phrase_words:
+            return 0.0
+
+        trigger_size = len(trigger_words)
+        window_sizes = {
+            size for size in (trigger_size - 1, trigger_size, trigger_size + 1)
+            if 1 <= size <= len(phrase_words)
+        }
+        best_score = 0.0
+        for size in window_sizes:
+            for start in range(len(phrase_words) - size + 1):
+                candidate = " ".join(phrase_words[start:start + size])
+                best_score = max(best_score, fuzz.ratio(trigger, candidate))
+        return best_score
+
     def _match(self, text: str):
         phrase = self._normalize(text)
         if not phrase:
             return None
+
+        # Exact substring matching remains authoritative for every command type,
+        # including potentially destructive job/shutdown/terminate commands.
         for command in self.commands:
             for trigger in command["triggers"]:
                 if trigger and trigger in phrase:
                     return command
-        return None
+
+        # Fuzzy matching is intentionally limited to non-destructive responses
+        # and briefings. It must never start jobs or stop/close the assistant.
+        best_by_command = {}
+        for command in self.commands:
+            if command["type"] not in _FUZZY_TYPES:
+                continue
+            for trigger in command["triggers"]:
+                score = self._fuzzy_score(trigger, phrase)
+                key = id(command)
+                if score >= _FUZZY_THRESHOLD and (
+                    key not in best_by_command or score > best_by_command[key][0]
+                ):
+                    best_by_command[key] = (score, command)
+
+        candidates = sorted(best_by_command.values(), key=lambda item: item[0], reverse=True)
+        if not candidates:
+            return None
+        best_score, best_command = candidates[0]
+        if len(candidates) > 1:
+            second_score, second_command = candidates[1]
+            if second_command is not best_command and best_score - second_score < _FUZZY_AMBIGUITY_MARGIN:
+                log.info(
+                    "Ambiguous fuzzy command match (%.1f vs %.1f); using LLM fallback",
+                    best_score,
+                    second_score,
+                )
+                return None
+        log.info(
+            "Fuzzy command match: %s (score %.1f, threshold %d)",
+            best_command["name"],
+            best_score,
+            _FUZZY_THRESHOLD,
+        )
+        return best_command
 
     def _start_job(self, command):
         name = command["name"]
