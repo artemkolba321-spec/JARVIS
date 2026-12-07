@@ -159,7 +159,9 @@ The Android client is maintained separately under `android_app/`; see [Build](#b
 
 ## Configuration
 
-The main configuration file is [`config.yaml`](config.yaml). It contains settings for:
+JARVIS settings are managed through the application interface. The application synchronizes these settings with `config.yaml` automatically; users should not need to edit that file manually.
+
+The main configuration file is [`config.yaml`](config.yaml). It stores the settings managed by the interface, including:
 
 - **Wake word:** configured phrases and detection threshold.
 - **Audio:** input/output devices, speech threshold, silence duration, and listening limits.
@@ -168,21 +170,15 @@ The main configuration file is [`config.yaml`](config.yaml). It contains setting
 
 ### Required language model
 
-The default configuration uses **Qwen3 8B** with Ollama:
+The recommended model is **Qwen3 8B**. Install it through Ollama:
 
 ```bash
 ollama pull qwen3:8b
 ```
 
-Make sure Ollama is running, then start JARVIS. If you want to use a different model, first download it in Ollama and change the `llm.model` value in `config.yaml` to that model's exact name. For example:
+Make sure Ollama is running before starting JARVIS. If you use another model, select it in the JARVIS application interface in the language-model settings. JARVIS will synchronize the selected model with `config.yaml` automatically; do not edit the configuration file manually for this.
 
-```yaml
-llm:
-  url: http://localhost:11434
-  model: qwen3:8b
-```
-
-The alternative model **must support tool/function calling through Ollama**. JARVIS uses this capability to let the model request available tools, including tools for interacting with the filesystem. Models without tool-calling support may still produce text responses, but they cannot reliably use JARVIS tools.
+Any alternative model **must support tool/function calling through Ollama**. JARVIS needs this capability to invoke its tools, including tools for interacting with the filesystem. A model that only generates ordinary text is not sufficient for full JARVIS functionality.
 - **Text-to-speech:** voice model and speaking speed.
 - **Assistant personality:** language, tone, and behavior instructions.
 
@@ -290,7 +286,7 @@ The expected release archive is `Jarvis-Windows-x64.zip`. Extract it once. The e
 ### Language model is unavailable
 
 - Confirm that Ollama is installed, running, and reachable at the configured URL.
-- Verify the model name and endpoint in `config.yaml`.
+- Check the selected model and Ollama endpoint in JARVIS application settings. The interface synchronizes these values with `config.yaml`.
 - Make sure the model has been downloaded, for example with `ollama pull qwen3:8b`.
 - If you selected a model other than Qwen3 8B, verify that it supports tool/function calling through Ollama; without this capability, JARVIS tools such as filesystem operations will not work correctly.
 
