@@ -20,6 +20,12 @@ from typing import Any
 
 import yaml
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from todo_manager import TodoManager
+
 LOG = logging.getLogger("jarvis.remote_api")
 CHAT_LOCK = threading.Lock()
 
@@ -65,11 +71,12 @@ class JarvisHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address, handler, *, token, cfg, workspace):
+    def __init__(self, address, handler, *, token, cfg, workspace, todo_manager):
         super().__init__(address, handler)
         self.token = token
         self.cfg = cfg
         self.workspace = workspace
+        self.todo_manager = todo_manager
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -116,6 +123,9 @@ class Handler(BaseHTTPRequestHandler):
         if not self._authorized():
             self._send(401, {"ok": False, "error": "Требуется Bearer token"})
             return
+        if self.path == "/v1/todo":
+            self._send(200, {"ok": True, "tasks": self.server.todo_manager.list_tasks()})
+            return
         if self.path != "/v1/health":
             self._send(404, {"ok": False, "error": "Маршрут не найден"})
             return
@@ -132,11 +142,27 @@ class Handler(BaseHTTPRequestHandler):
         if not self._authorized():
             self._send(401, {"ok": False, "error": "Требуется Bearer token"})
             return
-        if self.path != "/v1/chat":
+        if self.path not in ("/v1/chat", "/v1/todo"):
             self._send(404, {"ok": False, "error": "Маршрут не найден"})
             return
         try:
             data = self._read_json()
+            if self.path == "/v1/todo":
+                action = str(data.get("action", ""))
+                if action == "add":
+                    self.server.todo_manager.add_task(data.get("title", ""))
+                elif action == "remove":
+                    if not self.server.todo_manager.remove_by_id(data.get("task_id", "")):
+                        raise ValueError("Задача не найдена")
+                elif action == "complete":
+                    if not self.server.todo_manager.set_completed_by_id(
+                        data.get("task_id", ""), bool(data.get("completed", False))
+                    ):
+                        raise ValueError("Задача не найдена")
+                else:
+                    raise ValueError("Неизвестное действие со списком задач")
+                self._send(200, {"ok": True, "tasks": self.server.todo_manager.list_tasks()})
+                return
             messages = data.get("messages")
             if not isinstance(messages, list) or not messages:
                 raise ValueError("Поле messages должно быть непустым массивом")
@@ -154,6 +180,19 @@ class Handler(BaseHTTPRequestHandler):
                 safe_messages.append({"role": role, "content": content})
             if not safe_messages or safe_messages[-1]["role"] != "user":
                 raise ValueError("Последнее сообщение должно быть пользовательским")
+
+            handled, todo_reply, todo_open = self.server.todo_manager.handle_voice(
+                safe_messages[-1]["content"]
+            )
+            if handled:
+                self._send(200, {
+                    "ok": True,
+                    "reply": todo_reply,
+                    "model": "JARVIS To-Do",
+                    "todo_open": todo_open,
+                    "tasks": self.server.todo_manager.list_tasks(),
+                })
+                return
 
             from agent_tools import agent_chat
 
@@ -198,7 +237,11 @@ def main() -> int:
     workspace = Path.home() / "JarvisWorkspace"
     workspace.mkdir(parents=True, exist_ok=True)
 
-    server = JarvisHTTPServer((args.host, args.port), Handler, token=token, cfg=cfg, workspace=workspace)
+    todo_manager = TodoManager()
+    server = JarvisHTTPServer(
+        (args.host, args.port), Handler, token=token, cfg=cfg,
+        workspace=workspace, todo_manager=todo_manager,
+    )
     LOG.info("Jarvis Mobile API listening on %s:%s", args.host, args.port)
     LOG.info("Token file: %s (do not share publicly)", args.token_file.expanduser())
     LOG.info("Do not expose this HTTP service to the public Internet; use trusted LAN or VPN.")

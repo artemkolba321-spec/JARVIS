@@ -83,13 +83,14 @@ def rms(x):
 
 # ------------------------------------------------------------------ the brain
 class Brain(threading.Thread):
-    def __init__(self, cfg, ui, set_amp, base_dir):
+    def __init__(self, cfg, ui, set_amp, base_dir, todo_manager=None):
         super().__init__(daemon=True)
         self.cfg = cfg
         self.ui = ui                    # Bridge with mood / caption / speaking signals
         self.set_amp = set_amp
         self.base_dir = Path(base_dir)
         self.commands = CommandManager(self.base_dir)
+        self.todo_manager = todo_manager
         self.talk_now = threading.Event()
         self.muted = False
         self.mic_q = queue.Queue()
@@ -383,6 +384,23 @@ class Brain(threading.Thread):
 
     # ---------------------------------------------------------- talking back
     def reply(self, user_text):
+        if self.todo_manager is not None:
+            handled, todo_response, should_open = self.todo_manager.handle_voice(user_text)
+            if handled:
+                if should_open:
+                    self.ui.todoOpenRequested.emit()
+                self.ui.todoChanged.emit()
+                speak_q = queue.Queue()
+                speaker = threading.Thread(target=self.speaker, args=(speak_q,), daemon=True)
+                speaker.start()
+                spoken = clean_for_speech(todo_response)
+                if spoken:
+                    speak_q.put(("say", spoken))
+                speak_q.put(None)
+                speaker.join()
+                log.info("To-Do command result: %s", todo_response)
+                return
+
         command = self.commands.dispatch(user_text)
         if command is not None:
             answer = (

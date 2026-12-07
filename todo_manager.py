@@ -1,0 +1,200 @@
+"""Persistent local To-Do list and voice command parsing for JARVIS."""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import sys
+import threading
+import uuid
+from pathlib import Path
+
+log = logging.getLogger("buddy.todo")
+
+
+class TodoManager:
+    """Small JSON-backed task store shared by voice commands and the UI."""
+
+    @staticmethod
+    def default_path() -> Path:
+        """Return the shared per-user task file path on desktop and in the remote API."""
+        if sys.platform.startswith("win"):
+            root = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
+        elif sys.platform == "darwin":
+            root = Path.home() / "Library" / "Application Support"
+        else:
+            root = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+        return root / "Jarvis" / "tasks.json"
+
+    def __init__(self, path: Path | None = None):
+        self.path = Path(path or self.default_path()).expanduser()
+        self._lock = threading.RLock()
+        self._tasks: list[dict] = []
+        self._load()
+
+    @staticmethod
+    def _normalize(value: str) -> str:
+        return " ".join(str(value).casefold().split()).strip(" .,!?;:")
+
+    def _load(self):
+        with self._lock:
+            try:
+                payload = json.loads(self.path.read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                return
+            except (OSError, json.JSONDecodeError) as exc:
+                # Keep the original file untouched so malformed user data can be recovered.
+                log.error("Не удалось прочитать To-Do файл %s: %s", self.path, exc)
+                return
+            if not isinstance(payload, list):
+                log.error("Некорректный формат To-Do файла: ожидался список")
+                return
+            tasks = []
+            for item in payload:
+                if not isinstance(item, dict):
+                    continue
+                title = str(item.get("title", "")).strip()
+                if not title:
+                    continue
+                tasks.append({
+                    "id": str(item.get("id") or uuid.uuid4().hex),
+                    "title": title,
+                    "completed": bool(item.get("completed", False)),
+                })
+            self._tasks = tasks
+
+    def _save(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.path.with_suffix(self.path.suffix + ".tmp")
+        temporary.write_text(
+            json.dumps(self._tasks, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        temporary.replace(self.path)
+
+    def list_tasks(self) -> list[dict]:
+        with self._lock:
+            self._load()
+            return [dict(task) for task in self._tasks]
+
+    def add_task(self, title: str) -> dict:
+        title = " ".join(str(title).split()).strip(" .,!?;:")
+        if not title:
+            raise ValueError("Название задачи не может быть пустым.")
+        if len(title) > 200:
+            raise ValueError("Название задачи слишком длинное (максимум 200 символов).")
+        with self._lock:
+            self._load()
+            task = {"id": uuid.uuid4().hex, "title": title, "completed": False}
+            self._tasks.append(task)
+            self._save()
+            return dict(task)
+
+    def _find(self, title: str):
+        wanted = self._normalize(title)
+        if not wanted:
+            return None
+        exact = [task for task in self._tasks if self._normalize(task["title"]) == wanted]
+        if len(exact) == 1:
+            return exact[0]
+        partial = [task for task in self._tasks if wanted in self._normalize(task["title"])]
+        return partial[0] if len(partial) == 1 else None
+
+    def remove_task(self, title: str) -> bool:
+        with self._lock:
+            self._load()
+            task = self._find(title)
+            if task is None:
+                return False
+            self._tasks.remove(task)
+            self._save()
+            return True
+
+    def set_completed(self, title: str, completed: bool) -> bool:
+        with self._lock:
+            self._load()
+            task = self._find(title)
+            if task is None:
+                return False
+            task["completed"] = bool(completed)
+            self._save()
+            return True
+
+    def set_completed_by_id(self, task_id: str, completed: bool) -> bool:
+        with self._lock:
+            self._load()
+            task = next((item for item in self._tasks if item["id"] == str(task_id)), None)
+            if task is None:
+                return False
+            task["completed"] = bool(completed)
+            self._save()
+            return True
+
+    def remove_by_id(self, task_id: str) -> bool:
+        with self._lock:
+            self._load()
+            task = next((item for item in self._tasks if item["id"] == str(task_id)), None)
+            if task is None:
+                return False
+            self._tasks.remove(task)
+            self._save()
+            return True
+
+    def summary(self) -> str:
+        tasks = self.list_tasks()
+        if not tasks:
+            return "Ваш список задач пока пуст."
+        parts = [f"У вас в списке {len(tasks)} задач."]
+        for task in tasks:
+            state = "выполнено" if task["completed"] else "не выполнено"
+            parts.append(f"{task['title']} — {state}.")
+        return " ".join(parts)
+
+    def handle_voice(self, phrase: str):
+        """Return (handled, response, should_open_list) for supported voice phrases."""
+        text = self._normalize(phrase)
+        text = re.sub(r"^(?:jarvis|джарвис)[, ]+", "", text)
+        if not text:
+            return False, "", False
+
+        show_patterns = (
+            r"(?:что у меня|покажи|открой|прочитай|зачитай).*?(?:todo|to do|to-do list|туду|список задач|тудулист)",
+            r"(?:что у меня в|покажи мне).*?(?:задачах|списке задач)",
+        )
+        if any(re.search(pattern, text) for pattern in show_patterns):
+            return True, self.summary(), True
+
+        match = re.match(r"^(?:(?:jarvis|джарвис)\s+)?(?:добавь|создай|запиши)\s+(?:новую\s+)?задачу\s*[:,-]?\s*(.+)$", text)
+        if match:
+            try:
+                task = self.add_task(match.group(1))
+            except ValueError as exc:
+                return True, str(exc), False
+            return True, f"Добавил задачу: {task['title']}.", True
+
+        match = re.match(r"^(?:(?:jarvis|джарвис)\s+)?(?:убери|удали)\s+задачу\s*[:,-]?\s*(.+)$", text)
+        if match:
+            title = match.group(1)
+            if self.remove_task(title):
+                return True, f"Удалил задачу: {title}.", True
+            return True, f"Не нашёл однозначно задачу: {title}.", True
+
+        # "Отмени задачу" means undo completion; it does not delete the task.
+        match = re.match(r"^(?:(?:jarvis|джарвис)\s+)?(?:отмени|сними)\s+(?:выполнение\s+)?задач[уы]\s*[:,-]?\s*(.+)$", text)
+        if match:
+            title = match.group(1)
+            if self.set_completed(title, False):
+                return True, f"Снял отметку о выполнении задачи: {title}.", True
+            return True, f"Не нашёл однозначно задачу: {title}.", True
+
+        match = re.match(r"^(?:(?:jarvis|джарвис)\s+)?(?:отметь|пометь)\s+задачу\s*[:,-]?\s*(.+?)\s+(?:как\s+)?выполненн(?:ой|ую|а|о)$", text)
+        if not match:
+            match = re.match(r"^(?:(?:jarvis|джарвис)\s+)?выполни\s+задачу\s*[:,-]?\s*(.+)$", text)
+        if match:
+            title = match.group(1)
+            if self.set_completed(title, True):
+                return True, f"Отметил задачу выполненной: {title}.", True
+            return True, f"Не нашёл однозначно задачу: {title}.", True
+
+        return False, "", False

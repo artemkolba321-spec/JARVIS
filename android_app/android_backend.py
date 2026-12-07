@@ -21,11 +21,17 @@ class ApiWorker(QThread):
 
     def run(self):
         try:
-            endpoint = self.url + ("/v1/health" if self.kind == "health" else "/v1/chat")
+            endpoints = {
+                "health": "/v1/health",
+                "chat": "/v1/chat",
+                "todo_list": "/v1/todo",
+                "todo_action": "/v1/todo",
+            }
+            endpoint = self.url + endpoints[self.kind]
             headers = {"Authorization": f"Bearer {self.token}", "Accept": "application/json"}
             data = None
             method = "GET"
-            if self.kind == "chat":
+            if self.kind in ("chat", "todo_action"):
                 method = "POST"
                 data = json.dumps(self.payload, ensure_ascii=False).encode("utf-8")
                 headers["Content-Type"] = "application/json; charset=utf-8"
@@ -55,6 +61,8 @@ class AndroidBackend(QObject):
     serverUrlChanged = Signal()
     apiTokenChanged = Signal()
     messagesChanged = Signal()
+    todoTasksChanged = Signal()
+    todoOpenRequested = Signal()
 
     def __init__(self):
         super().__init__()
@@ -66,6 +74,7 @@ class AndroidBackend(QObject):
         self._status_text = "Укажи адрес Jarvis на компьютере в настройках"
         self._model_name = "Не подключено"
         self._messages: list[dict[str, str]] = []
+        self._todo_tasks: list[dict[str, Any]] = []
         self._workers: list[ApiWorker] = []
 
     @Property(bool, notify=connectedChanged)
@@ -95,6 +104,10 @@ class AndroidBackend(QObject):
     @Property("QVariantList", notify=messagesChanged)
     def messages(self):
         return self._messages
+
+    @Property("QVariantList", notify=todoTasksChanged)
+    def todoTasks(self):
+        return self._todo_tasks
 
     def _set_status(self, text: str):
         if text != self._status_text:
@@ -174,6 +187,37 @@ class AndroidBackend(QObject):
         return True
 
     @Slot()
+    def loadTodoTasks(self):
+        if not self._connected:
+            self._set_status("Подключись к Jarvis Core, чтобы открыть задачи")
+            return
+        self._start_worker(ApiWorker("todo_list", self._server_url, self._api_token))
+
+    @Slot(str)
+    def addTodoTask(self, title: str):
+        if self._connected and str(title).strip():
+            self._start_worker(ApiWorker(
+                "todo_action", self._server_url, self._api_token,
+                {"action": "add", "title": str(title).strip()},
+            ))
+
+    @Slot(str, bool)
+    def setTodoTaskCompleted(self, task_id: str, completed: bool):
+        if self._connected:
+            self._start_worker(ApiWorker(
+                "todo_action", self._server_url, self._api_token,
+                {"action": "complete", "task_id": str(task_id), "completed": bool(completed)},
+            ))
+
+    @Slot(str)
+    def removeTodoTask(self, task_id: str):
+        if self._connected:
+            self._start_worker(ApiWorker(
+                "todo_action", self._server_url, self._api_token,
+                {"action": "remove", "task_id": str(task_id)},
+            ))
+
+    @Slot()
     def clearChat(self):
         self._messages = []
         self.messagesChanged.emit()
@@ -190,9 +234,21 @@ class AndroidBackend(QObject):
             else:
                 self._set_connected(False)
                 self._set_status("Нет подключения: " + error)
+        elif kind in ("todo_list", "todo_action"):
+            if ok:
+                self._todo_tasks = list(data.get("tasks", []))
+                self.todoTasksChanged.emit()
+                self._set_status("Список задач обновлён")
+            else:
+                self._set_status("Не удалось обновить задачи: " + error)
         elif kind == "chat":
             self._set_busy(False)
             if ok:
+                if data.get("tasks") is not None:
+                    self._todo_tasks = list(data.get("tasks", []))
+                    self.todoTasksChanged.emit()
+                if data.get("todo_open"):
+                    self.todoOpenRequested.emit()
                 reply = str(data.get("reply", "Ответ пуст"))
                 self._model_name = str(data.get("model", self._model_name))
                 self.modelNameChanged.emit()

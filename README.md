@@ -36,6 +36,7 @@ The project currently targets **Linux x86_64**, **Windows x64**, and **Android A
 - **System-tray controls** — control the desktop assistant and mute/disable microphone listening from its interface or tray integration where supported.
 - **Configurable models and voice** — adjust the language model, speech-recognition model, voice, and assistant personality.
 - **Morning Show** — a YAML-triggered spoken briefing with OpenWeatherMap weather, clothing advice, and headlines from configured RSS/Atom feeds.
+- **To-Do List** — a persistent task list with voice commands, a desktop window, and a mobile modal synchronized through the authenticated Jarvis Core API.
 - **Cross-platform architecture** — platform-specific operations are isolated behind a platform adapter.
 
 Some features depend on the operating system, installed services, model availability, and configuration. See [Platform support](#platform-support).
@@ -172,6 +173,20 @@ The main configuration file is [`config.yaml`](config.yaml). It stores the setti
 ### Weather and Morning Show
 
 Configure the OpenWeatherMap API key, city, and temperature units in the JARVIS settings interface. The API key is stored in a per-user local secrets file outside the repository; the city and units are synchronized with `config.yaml`. Add RSS/Atom feed URLs to `news.sources` in `config.yaml` to include headlines in the Morning Show. The sample command is `commands/morning_show.yaml`; say “включи утреннее шоу” to run it. Fahrenheit (`imperial`) is the default; choose Celsius (`metric`) in settings if preferred. The settings indicator confirms only that the key was saved locally; it does not verify that OpenWeatherMap has activated or accepted it. The first weather request checks the key and reports a specific safe error (for example, rejected key, city not found, rate limit, or connection timeout). A newly created key may take time to become active.
+
+### To-Do List
+
+The To-Do List stores tasks locally in the per-user application data directory (`tasks.json`). On desktop, the task list opens in a separate window; in the Android companion, it opens in a modal that closes when the user taps outside it. Both interfaces use the same task store on Jarvis Core. The Android companion accesses it through the authenticated `/v1/todo` API on the trusted LAN/VPN connection; do not expose that API to the public Internet.
+
+Voice commands supported by the desktop assistant:
+
+- “Что у меня в To-Do List?” — open and read the task list.
+- “Добавь задачу: название” — add a task.
+- “Убери задачу: название” — permanently delete a task.
+- “Отметь задачу название выполненной” — mark it complete.
+- “Отмени задачу название” — clear its completed status without deleting it.
+
+The Android companion can open the same list from its **Задачи** button or by sending a supported To-Do phrase in chat.
 
 ### Required language model
 

@@ -547,10 +547,107 @@ ApplicationWindow {
         }
     }
 
+
+    Window {
+        id: todoWindow
+        visible: false
+        width: 470
+        height: 620
+        minimumWidth: 400
+        minimumHeight: 480
+        title: "JARVIS — To-Do List"
+        color: "#070B12"
+        flags: Qt.Window | Qt.WindowTitleHint | Qt.WindowSystemMenuHint | Qt.WindowCloseButtonHint
+        onVisibleChanged: if (visible) jarvis.refreshTodoTasks()
+
+        Rectangle {
+            anchors.fill: parent
+            color: "#070B12"
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 20
+                spacing: 14
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text { text: "МОИ ЗАДАЧИ"; color: "#E7F7FF"; font.pixelSize: 19; font.bold: true; Layout.fillWidth: true }
+                    ToolButton { text: "✕"; onClicked: todoWindow.close() }
+                }
+                Text {
+                    text: jarvis.todoTasks.length + " задач · " + jarvis.todoTasks.filter(function(task) { return task.completed }).length + " выполнено"
+                    color: "#83A7B9"; font.pixelSize: 11
+                }
+                ListView {
+                    id: todoList
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    spacing: 7
+                    model: jarvis.todoTasks
+                    delegate: Rectangle {
+                        width: todoList.width
+                        height: 58
+                        radius: 11
+                        color: "#0D1B28"
+                        border.color: "#1D3A4B"
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.margins: 9
+                            CheckBox {
+                                checked: modelData.completed
+                                onToggled: jarvis.setTodoTaskCompleted(modelData.id, checked)
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: modelData.title
+                                color: modelData.completed ? "#7695A5" : "#DCEEF6"
+                                font.pixelSize: 12
+                                font.strikeout: modelData.completed
+                                wrapMode: Text.WordWrap
+                            }
+                            ToolButton { text: "×"; onClicked: jarvis.removeTodoTask(modelData.id) }
+                        }
+                    }
+                }
+                TextField {
+                    id: todoNewTask
+                    Layout.fillWidth: true
+                    placeholderText: "Новая задача…"
+                    onAccepted: {
+                        if (text.trim().length) jarvis.addTodoTask(text)
+                        text = ""
+                    }
+                }
+                Button {
+                    Layout.fillWidth: true
+                    text: "ДОБАВИТЬ ЗАДАЧУ"
+                    onClicked: {
+                        if (todoNewTask.text.trim().length) jarvis.addTodoTask(todoNewTask.text)
+                        todoNewTask.text = ""
+                    }
+                }
+            }
+        }
+    }
+
+    Connections {
+        target: jarvis
+        function onTodoOpenRequested() {
+            todoWindow.show()
+            todoWindow.raise()
+            todoWindow.requestActivate()
+        }
+    }
+
     Component {
         id: modulesContent
         ColumnLayout {
             spacing: 13
+            Button {
+                Layout.fillWidth: true
+                text: "ОТКРЫТЬ TO-DO LIST"
+                onClicked: { jarvis.refreshTodoTasks(); todoWindow.show(); todoWindow.raise(); todoWindow.requestActivate() }
+            }
+
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 126

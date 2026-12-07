@@ -537,10 +537,100 @@ ApplicationWindow {
         }
     }
 
+
+    Popup {
+        id: todoPopup
+        modal: true
+        focus: true
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(win.width - 24, 420)
+        height: Math.min(win.height - 80, 610)
+        padding: 18
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        onOpened: jarvis.refreshTodoTasks()
+        background: Rectangle {
+            radius: 20
+            color: "#101C29"
+            border.color: "#285168"
+        }
+        contentItem: ColumnLayout {
+            spacing: 12
+            RowLayout {
+                Layout.fillWidth: true
+                Text { text: "МОИ ЗАДАЧИ"; color: "#E7F7FF"; font.pixelSize: 17; font.bold: true; Layout.fillWidth: true }
+                ToolButton { text: "✕"; onClicked: todoPopup.close() }
+            }
+            Text {
+                text: jarvis.todoTasks.length + " задач · " + jarvis.todoTasks.filter(function(task) { return task.completed }).length + " выполнено"
+                color: "#83A7B9"; font.pixelSize: 10
+            }
+            ListView {
+                id: mobileTodoList
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: 7
+                model: jarvis.todoTasks
+                delegate: Rectangle {
+                    width: mobileTodoList.width
+                    height: 58
+                    radius: 11
+                    color: "#0D1B28"
+                    border.color: "#1D3A4B"
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        CheckBox {
+                            checked: modelData.completed
+                            onToggled: jarvis.setTodoTaskCompleted(modelData.id, checked)
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: modelData.title
+                            color: modelData.completed ? "#7695A5" : "#DCEEF6"
+                            font.pixelSize: 11
+                            font.strikeout: modelData.completed
+                            wrapMode: Text.WordWrap
+                        }
+                        ToolButton { text: "×"; onClicked: jarvis.removeTodoTask(modelData.id) }
+                    }
+                }
+            }
+            TextField {
+                id: mobileTodoNewTask
+                Layout.fillWidth: true
+                placeholderText: "Новая задача…"
+                onAccepted: {
+                    if (text.trim().length) jarvis.addTodoTask(text)
+                    text = ""
+                }
+            }
+            Button {
+                Layout.fillWidth: true
+                text: "ДОБАВИТЬ ЗАДАЧУ"
+                onClicked: {
+                    if (mobileTodoNewTask.text.trim().length) jarvis.addTodoTask(mobileTodoNewTask.text)
+                    mobileTodoNewTask.text = ""
+                }
+            }
+        }
+    }
+
+    Connections {
+        target: jarvis
+        function onTodoOpenRequested() { todoPopup.open() }
+    }
+
     Component {
         id: modulesContent
         ColumnLayout {
             spacing: 13
+            Button {
+                Layout.fillWidth: true
+                text: "ОТКРЫТЬ TO-DO LIST"
+                onClicked: todoPopup.open()
+            }
+
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 126
