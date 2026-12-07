@@ -74,6 +74,23 @@ class TodoManagerTests(unittest.TestCase):
             self.assertTrue(should_open, phrase)
         self.assertEqual(len(self.manager.list_tasks()), 3)
 
+    def test_voice_add_understands_spoken_todo_variants(self):
+        phrases = (
+            "Добавь ту ду сделать видео",
+            "Добавь список задач сделать видео",
+            "Добавь в список задач сделать видео",
+            "Эй, Джарвис, добавь задачу подготовить релиз",
+        )
+        for phrase in phrases:
+            handled, response, should_open = self.manager.handle_voice(phrase)
+            self.assertTrue(handled, phrase)
+            self.assertTrue(should_open, phrase)
+            self.assertIn("Добавил задачу", response, phrase)
+        self.assertEqual(
+            [task["title"] for task in self.manager.list_tasks()],
+            ["сделать видео", "сделать видео", "сделать видео", "подготовить релиз"],
+        )
+
     def test_open_list_phrase_variants(self):
         for phrase in ("Открой To-Do", "Покажи список задач", "Добавь список задач"):
             handled, _, should_open = self.manager.handle_voice(phrase)
