@@ -21,6 +21,13 @@ class TodoManagerTests(unittest.TestCase):
         self.assertEqual(loaded.list_tasks()[0]["title"], "Поработать над JARVIS")
         self.assertFalse(loaded.list_tasks()[0]["completed"])
 
+    def test_separate_manager_instances_see_shared_file_updates(self):
+        second = TodoManager(self.path)
+        self.manager.add_task("Синхронизация клиентов")
+        self.assertEqual(second.list_tasks()[0]["title"], "Синхронизация клиентов")
+        second.set_completed_by_id(second.list_tasks()[0]["id"], True)
+        self.assertTrue(self.manager.list_tasks()[0]["completed"])
+
     def test_remove_deletes_task(self):
         self.manager.add_task("Сделать видео")
         self.assertTrue(self.manager.remove_task("Сделать видео"))
