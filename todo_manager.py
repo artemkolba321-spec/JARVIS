@@ -186,7 +186,7 @@ class TodoManager:
         text = self._normalize(phrase)
         # Whisper may include the wake phrase in the transcript. Remove common
         # English/Russian variants before matching the actual command.
-        text = re.sub(r"^(?:(?:hey|эй)\s+)?(?:jarvis|джарвис)[, ]+", "", text)
+        text = re.sub(r"^(?:(?:hey|эй)[, ]+)?(?:jarvis|джарвис)[, ]+", "", text)
         if not text:
             return False, "", False
 
