@@ -145,7 +145,7 @@ class TodoManager:
         if any(re.search(pattern, text) for pattern in show_patterns):
             return True, self.summary(), True
 
-        match = re.match(r"^(?:jarvis\s+)?(?:добавь|создай|запиши)\s+(?:новую\s+)?задачу\s*[:,-]?\s*(.+)$", text)
+        match = re.match(r"^(?:(?:jarvis|джарвис)\s+)?(?:добавь|создай|запиши)\s+(?:новую\s+)?задачу\s*[:,-]?\s*(.+)$", text)
         if match:
             try:
                 task = self.add_task(match.group(1))
@@ -153,7 +153,7 @@ class TodoManager:
                 return True, str(exc), False
             return True, f"Добавил задачу: {task['title']}.", True
 
-        match = re.match(r"^(?:jarvis\s+)?(?:убери|удали)\s+задачу\s*[:,-]?\s*(.+)$", text)
+        match = re.match(r"^(?:(?:jarvis|джарвис)\s+)?(?:убери|удали)\s+задачу\s*[:,-]?\s*(.+)$", text)
         if match:
             title = match.group(1)
             if self.remove_task(title):
@@ -161,16 +161,16 @@ class TodoManager:
             return True, f"Не нашёл однозначно задачу: {title}.", True
 
         # "Отмени задачу" means undo completion; it does not delete the task.
-        match = re.match(r"^(?:jarvis\s+)?(?:отмени|сними)\s+(?:выполнение\s+)?задач[уы]\s*[:,-]?\s*(.+)$", text)
+        match = re.match(r"^(?:(?:jarvis|джарвис)\s+)?(?:отмени|сними)\s+(?:выполнение\s+)?задач[уы]\s*[:,-]?\s*(.+)$", text)
         if match:
             title = match.group(1)
             if self.set_completed(title, False):
                 return True, f"Снял отметку о выполнении задачи: {title}.", True
             return True, f"Не нашёл однозначно задачу: {title}.", True
 
-        match = re.match(r"^(?:jarvis\s+)?(?:отметь|пометь)\s+задачу\s*[:,-]?\s*(.+?)\s+(?:как\s+)?выполненн(?:ой|ую|а|о)$", text)
+        match = re.match(r"^(?:(?:jarvis|джарвис)\s+)?(?:отметь|пометь)\s+задачу\s*[:,-]?\s*(.+?)\s+(?:как\s+)?выполненн(?:ой|ую|а|о)$", text)
         if not match:
-            match = re.match(r"^(?:jarvis\s+)?выполни\s+задачу\s*[:,-]?\s*(.+)$", text)
+            match = re.match(r"^(?:(?:jarvis|джарвис)\s+)?выполни\s+задачу\s*[:,-]?\s*(.+)$", text)
         if match:
             title = match.group(1)
             if self.set_completed(title, True):
