@@ -184,7 +184,7 @@ class TodoManager:
     def handle_voice(self, phrase: str):
         """Return (handled, response, should_open_list) for natural To-Do voice phrases."""
         text = self._normalize(phrase)
-        text = re.sub(r"^(?:jarvis|джарвис)[, ]+", "", text)
+        text = re.sub(r"^(?:(?:hey|эй)\\s+)?(?:jarvis|джарвис)[, ]+", "", text)
         if not text:
             return False, "", False
 
