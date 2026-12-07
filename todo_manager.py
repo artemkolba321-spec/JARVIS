@@ -104,6 +104,24 @@ class TodoManager:
             self._save()
             return True
 
+    def set_completed_by_id(self, task_id: str, completed: bool) -> bool:
+        with self._lock:
+            task = next((item for item in self._tasks if item["id"] == str(task_id)), None)
+            if task is None:
+                return False
+            task["completed"] = bool(completed)
+            self._save()
+            return True
+
+    def remove_by_id(self, task_id: str) -> bool:
+        with self._lock:
+            task = next((item for item in self._tasks if item["id"] == str(task_id)), None)
+            if task is None:
+                return False
+            self._tasks.remove(task)
+            self._save()
+            return True
+
     def summary(self) -> str:
         tasks = self.list_tasks()
         if not tasks:
