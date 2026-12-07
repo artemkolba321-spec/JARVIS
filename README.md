@@ -176,7 +176,7 @@ The recommended model is **Qwen3 8B**. Install it through Ollama:
 ollama pull qwen3:8b
 ```
 
-Make sure Ollama is running before starting JARVIS. If you use another model, select it in the JARVIS application interface in the language-model settings. JARVIS will synchronize the selected model with `config.yaml` automatically; do not edit the configuration file manually for this.
+JARVIS starts Ollama automatically in the background when the application launches; you do not need to start Ollama yourself. If you use another model, select it in the JARVIS application interface in the language-model settings. JARVIS will synchronize the selected model with `config.yaml` automatically; do not edit the configuration file manually for this.
 
 Any alternative model **must support tool/function calling through Ollama**. JARVIS needs this capability to invoke its tools, including tools for interacting with the filesystem. A model that only generates ordinary text is not sufficient for full JARVIS functionality.
 - **Text-to-speech:** voice model and speaking speed.
@@ -285,7 +285,7 @@ The expected release archive is `Jarvis-Windows-x64.zip`. Extract it once. The e
 
 ### Language model is unavailable
 
-- Confirm that Ollama is installed, running, and reachable at the configured URL.
+- Confirm that Ollama is installed. JARVIS normally starts it automatically; if model startup fails, check the JARVIS logs and Ollama installation.
 - Check the selected model and Ollama endpoint in JARVIS application settings. The interface synchronizes these values with `config.yaml`.
 - Make sure the model has been downloaded, for example with `ollama pull qwen3:8b`.
 - If you selected a model other than Qwen3 8B, verify that it supports tool/function calling through Ollama; without this capability, JARVIS tools such as filesystem operations will not work correctly.
