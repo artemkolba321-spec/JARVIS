@@ -56,5 +56,9 @@ weather:
   units: "metric"             # imperial = Fahrenheit, metric = Celsius
 
 news:
-  # Add RSS/Atom feed URLs here; Morning Show reads headlines from these feeds.
-  sources: []
+  # Russian-language RSS feeds used by the Morning Show.
+  # You can add or remove feed URLs; up to five sources are checked per briefing.
+  sources:
+    - https://ria.ru/export/rss2/archive/index.xml
+    - https://tass.ru/rss/v2.xml
+    - https://www.kommersant.ru/RSS/main.xml
