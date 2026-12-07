@@ -184,14 +184,17 @@ class TodoManager:
     def handle_voice(self, phrase: str):
         """Return (handled, response, should_open_list) for natural To-Do voice phrases."""
         text = self._normalize(phrase)
-        text = re.sub(r"^(?:(?:hey|эй)\\s+)?(?:jarvis|джарвис)[, ]+", "", text)
+        # Whisper may include the wake phrase in the transcript. Remove common
+        # English/Russian variants before matching the actual command.
+        text = re.sub(r"^(?:(?:hey|эй)\s+)?(?:jarvis|джарвис)[, ]+", "", text)
         if not text:
             return False, "", False
 
-        todo_name = r"(?:список задач|задачи|to[- ]?do(?:\s+list)?|todo(?:\s+list)?|туду(?:лист)?)"
+        todo_name = r"(?:список задач|задачи|to[- ]?do(?:\s+list)?|todo(?:\s+list)?|ту\s*ду(?:\s*лист)?|туду(?:лист)?)"
+        action = r"(?:добавь|создай|запиши)"
 
-        # Opening/showing the list takes priority over add-intent phrases such as
-        # "добавь список задач": these are commonly used as shorthand for opening it.
+        # Exact requests to open the list (including "добавь список задач")
+        # are kept separate from add requests that also contain a task title.
         show_patterns = (
             r"(?:что у меня|покажи|открой|прочитай|зачитай|выведи|отобрази).*?" + todo_name,
             r"^(?:(?:открой|покажи|выведи|отобрази|запусти|добавь)\s+(?:мне\s+)?(?:мой\s+)?)?" + todo_name + r"$",
@@ -200,17 +203,19 @@ class TodoManager:
         if any(re.search(pattern, text) for pattern in show_patterns):
             return True, self.summary(), True
 
-        # A bare add request is still a To-Do command: open the list and ask
-        # for the missing title instead of handing the phrase to the general LLM.
-        if re.fullmatch(r"(?:добавь|создай|запиши)(?:\s+мне)?\s+задачу", text):
+        # A bare add request is still handled locally; ask for the missing title.
+        if re.fullmatch(action + r"(?:\s+мне)?\s+задачу", text):
             return True, "Какую задачу добавить?", True
-        if re.fullmatch(r"(?:добавь|создай|запиши)\s+в\s+(?:мой\s+)?" + todo_name, text):
+        if re.fullmatch(action + r"\s+(?:в\s+)?" + r"(?:мой\s+)?" + todo_name, text):
             return True, "Какую задачу добавить в список?", True
 
         add_patterns = (
-            r"^(?:добавь|создай|запиши)\s+(?:мне\s+)?задачу\s*[:,-]?\s+(.+)$",
-            r"^(?:добавь|создай|запиши)\s+(?:мне\s+)?в\s+(?:мой\s+)?" + todo_name + r"\s+(?:задачу\s+)?(.+)$",
-            r"^(?:добавь|создай|запиши)\s+(.+?)\s+в\s+(?:мой\s+)?" + todo_name + r"$",
+            # "Добавь задачу сделать видео"
+            r"^" + action + r"\s+(?:мне\s+)?(?:пожалуйста\s+)?задачу\s*[:,-]?\s+(.+)$",
+            # "Добавь в список задач сделать видео", "Добавь ту ду сделать видео"
+            r"^" + action + r"\s+(?:мне\s+)?(?:пожалуйста\s+)?(?:в\s+)?(?:мой\s+)?" + todo_name + r"\s+(?:задачу\s+)?(.+)$",
+            # "Добавь сделать видео в список задач"
+            r"^" + action + r"\s+(?:мне\s+)?(.+?)\s+в\s+(?:мой\s+)?" + todo_name + r"$",
         )
         title = next((match.group(1) for pattern in add_patterns
                       if (match := re.match(pattern, text))), None)
