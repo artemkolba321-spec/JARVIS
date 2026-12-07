@@ -9,7 +9,7 @@ import subprocess
 
 import requests
 import yaml
-from PySide6.QtCore import QObject, Property, Signal, Slot, QSignalBlocker, QUrl, QThread, QSize, QStandardPaths
+from PySide6.QtCore import QObject, Property, Signal, Slot, QSignalBlocker, QUrl, QThread, QSize
 from PySide6.QtGui import QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtWidgets import QMenu, QStyle, QSystemTrayIcon, QFileDialog
@@ -489,8 +489,7 @@ def launch_qml(app, cfg, args):
 
     bridge = Bridge()
     bridge.shutdown.connect(app.quit)
-    data_dir = Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation))
-    todo_manager = TodoManager(data_dir / "tasks.json")
+    todo_manager = TodoManager()
     backend = JarvisBackend(bridge, cfg, args.config, todo_manager)
     ui_variant = getattr(args, "ui", "desktop")
     qml_file = QML_FILES.get(ui_variant, QML_FILES["desktop"])
