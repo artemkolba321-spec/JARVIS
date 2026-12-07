@@ -124,7 +124,7 @@ def clothing_advice(weather: dict) -> str:
     else:
         advice.append("Одевайся по сезону")
     if any(word in description for word in ("дожд", "морос", "гроза", "снег")):
-        advice.append("и не забудь зонт или одежду по осадкам")
+        advice.append("Не забудь зонт или одежду по осадкам")
     if weather.get("wind_speed", 0) >= (20 if units == "imperial" else 9):
         advice.append("Также учти сильный ветер")
     return ". ".join(advice) + "."
