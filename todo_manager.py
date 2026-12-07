@@ -75,6 +75,7 @@ class TodoManager:
 
     def list_tasks(self) -> list[dict]:
         with self._lock:
+            self._load()
             return [dict(task) for task in self._tasks]
 
     def add_task(self, title: str) -> dict:
@@ -84,6 +85,7 @@ class TodoManager:
         if len(title) > 200:
             raise ValueError("Название задачи слишком длинное (максимум 200 символов).")
         with self._lock:
+            self._load()
             task = {"id": uuid.uuid4().hex, "title": title, "completed": False}
             self._tasks.append(task)
             self._save()
@@ -101,6 +103,7 @@ class TodoManager:
 
     def remove_task(self, title: str) -> bool:
         with self._lock:
+            self._load()
             task = self._find(title)
             if task is None:
                 return False
@@ -110,6 +113,7 @@ class TodoManager:
 
     def set_completed(self, title: str, completed: bool) -> bool:
         with self._lock:
+            self._load()
             task = self._find(title)
             if task is None:
                 return False
@@ -119,6 +123,7 @@ class TodoManager:
 
     def set_completed_by_id(self, task_id: str, completed: bool) -> bool:
         with self._lock:
+            self._load()
             task = next((item for item in self._tasks if item["id"] == str(task_id)), None)
             if task is None:
                 return False
@@ -128,6 +133,7 @@ class TodoManager:
 
     def remove_by_id(self, task_id: str) -> bool:
         with self._lock:
+            self._load()
             task = next((item for item in self._tasks if item["id"] == str(task_id)), None)
             if task is None:
                 return False
