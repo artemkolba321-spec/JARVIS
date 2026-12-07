@@ -349,9 +349,9 @@ class Brain(threading.Thread):
                     weather_cfg.get("units", "imperial"),
                 )
                 sections.append(format_weather_report(current))
-            except (ValueError, requests.RequestException, RuntimeError, KeyError) as exc:
+            except (ValueError, RuntimeError, KeyError) as exc:
                 log.warning("Morning Show weather unavailable: %s", exc)
-                sections.append("Не удалось получить прогноз погоды. Проверь настройки OpenWeatherMap и подключение к интернету.")
+                sections.append(f"Погоду получить не удалось. {exc}")
 
         if "news" in steps:
             sources = self.cfg.get("news", {}).get("sources", [])
