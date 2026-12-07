@@ -698,7 +698,7 @@ ApplicationWindow {
 
                 Rectangle { Layout.fillWidth: true; height: 1; color: "#263D4D"; Layout.topMargin: 3; Layout.bottomMargin: 3 }
                 Text { text: "ПОГОДА И MORNING SHOW"; color: "#7698AA"; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.1 }
-                Text { text: jarvis.weatherKeyConfigured ? "API-ключ OpenWeatherMap сохранён" : "API-ключ OpenWeatherMap не задан"; color: jarvis.weatherKeyConfigured ? "#79D8D6" : "#D6A36B"; font.pixelSize: 10 }
+                Text { text: jarvis.weatherKeyConfigured ? "API-ключ сохранён локально · проверка при запросе" : "API-ключ не сохранён"; color: jarvis.weatherKeyConfigured ? "#79D8D6" : "#D6A36B"; font.pixelSize: 10 }
                 TextField {
                     id: weatherApiKeyField
                     Layout.fillWidth: true

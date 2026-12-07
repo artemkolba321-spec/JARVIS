@@ -27,18 +27,20 @@ def secrets_path() -> Path:
 
 
 def load_api_key() -> str:
+    """Load the saved key from the same per-user store used by the settings UI."""
     path = secrets_path()
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return ""
     except (OSError, ValueError):
-        log.warning("Could not read Jarvis secret store")
+        log.warning("Could not read Jarvis secret store at %s", path)
         return ""
     return str(data.get("openweathermap_api_key", "")).strip() if isinstance(data, dict) else ""
 
 
 def save_api_key(api_key: str) -> None:
+    """Save the API key with owner-only permissions where supported."""
     path = secrets_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     data = {}
@@ -67,33 +69,67 @@ def save_api_key(api_key: str) -> None:
 
 
 def get_current_weather(city: str, api_key: str, units: str = "imperial") -> dict:
-    """Fetch current weather for a configured city; never log the API key."""
+    """Fetch current weather and return actionable, secret-safe errors."""
     city = str(city).strip()
+    api_key = str(api_key).strip()
     if not city:
         raise ValueError("Укажи город в настройках погоды JARVIS.")
     if not api_key:
-        raise ValueError("Добавь API-ключ OpenWeatherMap в настройках JARVIS.")
+        raise ValueError("API-ключ не найден в локальных настройках JARVIS. Введи и сохрани его в настройках.")
     if units not in {"metric", "imperial"}:
         raise ValueError("Единицы температуры должны быть metric или imperial.")
-    response = requests.get(
-        API_URL,
-        params={"q": city, "appid": api_key, "units": units, "lang": "ru"},
-        timeout=(3.05, 10),
-    )
+
+    try:
+        response = requests.get(
+            API_URL,
+            params={"q": city, "appid": api_key, "units": units, "lang": "ru"},
+            timeout=(3.05, 10),
+        )
+    except requests.Timeout:
+        raise RuntimeError("OpenWeatherMap не ответил вовремя. Проверь интернет и повтори запрос.") from None
+    except requests.ConnectionError:
+        raise RuntimeError("Не удалось подключиться к OpenWeatherMap. Проверь интернет-соединение.") from None
+    except requests.RequestException:
+        raise RuntimeError("Не удалось выполнить запрос к OpenWeatherMap. Попробуй позже.") from None
+
     if response.status_code == 401:
-        raise RuntimeError("OpenWeatherMap отклонил API-ключ. Проверь его в настройках.")
+        raise RuntimeError(
+            "OpenWeatherMap отклонил API-ключ. Проверь, что он скопирован полностью; "
+            "если ключ создан недавно, подожди его активации и попробуй снова."
+        )
+    if response.status_code == 403:
+        raise RuntimeError("OpenWeatherMap запретил запрос для этого ключа или тарифа. Проверь доступ API в аккаунте.")
     if response.status_code == 404:
-        raise RuntimeError(f"OpenWeatherMap не нашёл город «{city}». Проверь название в настройках.")
-    response.raise_for_status()
-    payload = response.json()
+        raise RuntimeError(f"OpenWeatherMap не нашёл город «{city}». Проверь название города в настройках.")
+    if response.status_code == 429:
+        raise RuntimeError("OpenWeatherMap временно ограничил запросы. Проверь лимит API и попробуй позже.")
+    if response.status_code >= 500:
+        raise RuntimeError("Сервис OpenWeatherMap временно недоступен. Попробуй позже.")
+    if response.status_code >= 400:
+        raise RuntimeError(f"OpenWeatherMap вернул ошибку HTTP {response.status_code}. Проверь настройки погоды.")
+
+    try:
+        payload = response.json()
+    except ValueError:
+        raise RuntimeError("OpenWeatherMap вернул некорректный ответ. Попробуй позже.") from None
+    if not isinstance(payload, dict):
+        raise RuntimeError("OpenWeatherMap вернул ответ неожиданного формата.")
+
     main = payload.get("main") or {}
-    weather = (payload.get("weather") or [{}])[0]
+    weather_items = payload.get("weather") or [{}]
+    weather = weather_items[0] if isinstance(weather_items, list) and weather_items else {}
     wind = payload.get("wind") or {}
+    try:
+        temperature = float(main["temp"])
+        feels_like = float(main.get("feels_like", temperature))
+    except (KeyError, TypeError, ValueError):
+        raise RuntimeError("В ответе OpenWeatherMap отсутствуют данные о температуре.") from None
+
     result = {
-        "city": str((payload.get("name") or city)),
+        "city": str(payload.get("name") or city),
         "country": str((payload.get("sys") or {}).get("country") or ""),
-        "temperature": float(main["temp"]),
-        "feels_like": float(main.get("feels_like", main["temp"])),
+        "temperature": temperature,
+        "feels_like": feels_like,
         "description": str(weather.get("description") or "unknown"),
         "wind_speed": float(wind.get("speed", 0)),
         "humidity": int(main.get("humidity", 0)),
