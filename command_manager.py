@@ -112,18 +112,21 @@ class CommandManager:
 
         # Fuzzy matching is intentionally limited to non-destructive responses
         # and briefings. It must never start jobs or stop/close the assistant.
-        candidates = []
+        best_by_command = {}
         for command in self.commands:
             if command["type"] not in _FUZZY_TYPES:
                 continue
             for trigger in command["triggers"]:
                 score = self._fuzzy_score(trigger, phrase)
-                if score >= _FUZZY_THRESHOLD:
-                    candidates.append((score, command))
+                key = id(command)
+                if score >= _FUZZY_THRESHOLD and (
+                    key not in best_by_command or score > best_by_command[key][0]
+                ):
+                    best_by_command[key] = (score, command)
 
+        candidates = sorted(best_by_command.values(), key=lambda item: item[0], reverse=True)
         if not candidates:
             return None
-        candidates.sort(key=lambda item: item[0], reverse=True)
         best_score, best_command = candidates[0]
         if len(candidates) > 1:
             second_score, second_command = candidates[1]
