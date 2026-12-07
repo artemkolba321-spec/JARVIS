@@ -104,6 +104,26 @@ class TodoManagerTests(unittest.TestCase):
         self.assertIn("Какую задачу", response)
         self.assertEqual(self.manager.list_tasks(), [])
 
+    def test_follow_up_phrase_completes_pending_add_request(self):
+        handled, response, should_open = self.manager.handle_voice("Добавь задачу")
+        self.assertTrue(handled)
+        self.assertIn("Какую задачу", response)
+        self.assertTrue(should_open)
+
+        handled, response, should_open = self.manager.handle_voice("Сделать видео")
+        self.assertTrue(handled)
+        self.assertIn("Добавил задачу: Сделать видео", response)
+        self.assertTrue(should_open)
+        self.assertEqual(self.manager.list_tasks()[0]["title"], "Сделать видео")
+
+    def test_pending_add_can_be_cancelled(self):
+        self.manager.handle_voice("Добавь задачу")
+        handled, response, should_open = self.manager.handle_voice("Отмена")
+        self.assertTrue(handled)
+        self.assertIn("не добавляю", response.lower())
+        self.assertFalse(should_open)
+        self.assertEqual(self.manager.list_tasks(), [])
+
     def test_ambiguous_partial_title_is_not_deleted(self):
         self.manager.add_task("Сделать видео")
         self.manager.add_task("Сделать видео для YouTube")
