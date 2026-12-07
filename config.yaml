@@ -52,8 +52,8 @@ personality: |
 
 # Morning Show weather and news sources
 weather:
-  city: ""                    # City used by OpenWeatherMap, e.g. Riga
-  units: imperial             # imperial = Fahrenheit, metric = Celsius
+  city: "Междуреченск"                    # City used by OpenWeatherMap, e.g. Riga
+  units: "metric"             # imperial = Fahrenheit, metric = Celsius
 
 news:
   # Add RSS/Atom feed URLs here; Morning Show reads headlines from these feeds.
