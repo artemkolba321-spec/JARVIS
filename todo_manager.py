@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
+import sys
 import threading
 import uuid
 from pathlib import Path
@@ -14,8 +16,19 @@ log = logging.getLogger("buddy.todo")
 class TodoManager:
     """Small JSON-backed task store shared by voice commands and the UI."""
 
-    def __init__(self, path: Path):
-        self.path = Path(path).expanduser()
+    @staticmethod
+    def default_path() -> Path:
+        """Return the shared per-user task file path on desktop and in the remote API."""
+        if sys.platform.startswith("win"):
+            root = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
+        elif sys.platform == "darwin":
+            root = Path.home() / "Library" / "Application Support"
+        else:
+            root = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+        return root / "Jarvis" / "tasks.json"
+
+    def __init__(self, path: Path | None = None):
+        self.path = Path(path or self.default_path()).expanduser()
         self._lock = threading.RLock()
         self._tasks: list[dict] = []
         self._load()
