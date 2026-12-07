@@ -12,7 +12,7 @@ class WeatherTests(unittest.TestCase):
         response.json.return_value = {
             "name": "Riga", "sys": {"country": "LV"},
             "main": {"temp": 34, "feels_like": 28, "humidity": 70},
-            "weather": [{"description": "light rain"}], "wind": {"speed": 8},
+            "weather": [{"description": "небольшой дождь"}], "wind": {"speed": 8},
         }
         get.return_value = response
         result = get_current_weather("Riga", "test-secret", "imperial")
