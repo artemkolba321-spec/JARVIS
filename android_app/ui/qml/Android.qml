@@ -73,6 +73,12 @@ ApplicationWindow {
                     background: Rectangle { radius: 8; color: parent.down ? "#18394B" : "#101F2C"; border.color: "#1F3A4B" }
                 }
                 ToolButton {
+                    text: "ЗАДАЧИ"
+                    onClicked: todoPopup.open()
+                    contentItem: Text { text: parent.text; color: "#A8C6D5"; font.pixelSize: 9; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    background: Rectangle { radius: 8; color: parent.down ? "#18394B" : "#101F2C"; border.color: "#1F3A4B" }
+                }
+                ToolButton {
                     text: "⚙"
                     onClicked: settingsPopup.open()
                     contentItem: Text { text: parent.text; color: "#A8C6D5"; font.pixelSize: 19; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
@@ -324,4 +330,85 @@ ApplicationWindow {
             Button { Layout.fillWidth: true; text: "ЗАКРЫТЬ"; onClicked: modulesPopup.close(); background: Rectangle { radius: 10; color: "#12374A"; border.color: "#2D718B" }; contentItem: Text { text: parent.text; color: "#DDF8FF"; font.pixelSize: 10; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter } }
         }
     }
+
+
+    Popup {
+        id: todoPopup
+        modal: true
+        focus: true
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(win.width - 24, 410)
+        height: Math.min(win.height - 70, 620)
+        padding: 18
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        onOpened: jarvis.loadTodoTasks()
+        background: Rectangle { radius: 20; color: "#0C1722"; border.color: "#28566D" }
+        contentItem: ColumnLayout {
+            spacing: 11
+            RowLayout {
+                Layout.fillWidth: true
+                Text { text: "МОИ ЗАДАЧИ"; color: "#E7F7FF"; font.pixelSize: 16; font.bold: true; Layout.fillWidth: true }
+                ToolButton { text: "✕"; onClicked: todoPopup.close() }
+            }
+            Text {
+                text: jarvis.todoTasks.length + " задач · " + jarvis.todoTasks.filter(function(task) { return task.completed }).length + " выполнено"
+                color: "#83A7B9"; font.pixelSize: 10
+            }
+            ListView {
+                id: androidTodoList
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: 7
+                model: jarvis.todoTasks
+                delegate: Rectangle {
+                    width: androidTodoList.width
+                    height: 58
+                    radius: 11
+                    color: "#0D1B28"
+                    border.color: "#1D3A4B"
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        CheckBox {
+                            checked: modelData.completed
+                            onToggled: jarvis.setTodoTaskCompleted(modelData.id, checked)
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: modelData.title
+                            color: modelData.completed ? "#7695A5" : "#DCEEF6"
+                            font.pixelSize: 11
+                            font.strikeout: modelData.completed
+                            wrapMode: Text.WordWrap
+                        }
+                        ToolButton { text: "×"; onClicked: jarvis.removeTodoTask(modelData.id) }
+                    }
+                }
+            }
+            TextField {
+                id: androidNewTask
+                Layout.fillWidth: true
+                placeholderText: "Новая задача…"
+                onAccepted: {
+                    if (text.trim().length) jarvis.addTodoTask(text)
+                    text = ""
+                }
+            }
+            Button {
+                Layout.fillWidth: true
+                text: "ДОБАВИТЬ ЗАДАЧУ"
+                onClicked: {
+                    if (androidNewTask.text.trim().length) jarvis.addTodoTask(androidNewTask.text)
+                    androidNewTask.text = ""
+                }
+            }
+        }
+    }
+
+    Connections {
+        target: jarvis
+        function onTodoOpenRequested() { todoPopup.open() }
+    }
+
 }
