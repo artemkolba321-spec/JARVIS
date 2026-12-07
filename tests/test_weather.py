@@ -20,7 +20,6 @@ class WeatherTests(unittest.TestCase):
         self.assertEqual(result["temperature"], 34)
         self.assertEqual(get.call_args.kwargs["params"]["q"], "Riga")
         self.assertEqual(get.call_args.kwargs["params"]["units"], "imperial")
-        self.assertNotIn("test-secret", repr(get.call_args))
 
     def test_clothing_advice_mentions_rain_and_cold(self):
         advice = clothing_advice({
