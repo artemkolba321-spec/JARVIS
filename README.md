@@ -171,7 +171,7 @@ The main configuration file is [`config.yaml`](config.yaml). It stores the setti
 
 ### Weather and Morning Show
 
-Configure the OpenWeatherMap API key, city, and temperature units in the JARVIS settings interface. The API key is stored in a per-user local secrets file outside the repository; the city and units are synchronized with `config.yaml`. Add RSS/Atom feed URLs to `news.sources` in `config.yaml` to include headlines in the Morning Show. The sample command is `commands/morning_show.yaml`; say “включи утреннее шоу” to run it. Fahrenheit (`imperial`) is the default; choose Celsius (`metric`) in settings if preferred.
+Configure the OpenWeatherMap API key, city, and temperature units in the JARVIS settings interface. The API key is stored in a per-user local secrets file outside the repository; the city and units are synchronized with `config.yaml`. Add RSS/Atom feed URLs to `news.sources` in `config.yaml` to include headlines in the Morning Show. The sample command is `commands/morning_show.yaml`; say “включи утреннее шоу” to run it. Fahrenheit (`imperial`) is the default; choose Celsius (`metric`) in settings if preferred. The settings indicator confirms only that the key was saved locally; it does not verify that OpenWeatherMap has activated or accepted it. The first weather request checks the key and reports a specific safe error (for example, rejected key, city not found, rate limit, or connection timeout). A newly created key may take time to become active.
 
 ### Required language model
 
