@@ -49,3 +49,12 @@ personality: |
   Понимай обычные вопросы и естественные команды.
   Не утверждай, что выполнил действие, если оно фактически не выполнено.
   Если не знаешь ответа, честно скажи об этом.
+
+# Morning Show weather and news sources
+weather:
+  city: ""                    # City used by OpenWeatherMap, e.g. Riga
+  units: imperial             # imperial = Fahrenheit, metric = Celsius
+
+news:
+  # Add RSS/Atom feed URLs here; Morning Show reads headlines from these feeds.
+  sources: []
