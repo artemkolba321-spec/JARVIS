@@ -57,8 +57,8 @@ weather:
 
 news:
   # Russian-language RSS feeds used by the Morning Show.
-  # You can add or remove feed URLs; up to five sources are checked per briefing.
+  # Up to five sources are checked per briefing; edit this list to customize it.
   sources:
-    - https://ria.ru/export/rss2/archive/index.xml
-    - https://tass.ru/rss/v2.xml
-    - https://www.kommersant.ru/RSS/main.xml
+    - https://www.gazeta.ru/export/rss/first.xml
+    - https://www.vesti.ru/vesti.rss
+    - https://trashbox.ru/feed/news/
