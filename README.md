@@ -95,8 +95,11 @@ The desktop interface is implemented with PySide6 and QML. The assistant logic a
 
 - A supported 64-bit platform (Linux x86_64, Windows x64, or Android ARM64).
 - A working microphone and audio output for voice interaction.
-- The model/runtime services and model files required by your selected configuration.
+- **Ollama** installed and running (the default endpoint is `http://localhost:11434`).
+- A language model with **tool-calling support** available in Ollama. **Qwen3 8B (`qwen3:8b`) is the recommended default and the model used by the default configuration.**
 - Internet access for web search and any model or asset downloads that have not already been installed.
+
+JARVIS relies on model tool calling to use its tools, including filesystem operations. A model that can only generate ordinary text is not sufficient for these features. You may choose another Ollama model, but it must support tool/function calling and its exact Ollama model name must be set in `llm.model` in `config.yaml`.
 
 The exact resource requirements depend on the selected language model and speech models. Larger local models require more memory and storage.
 
@@ -161,7 +164,25 @@ The main configuration file is [`config.yaml`](config.yaml). It contains setting
 - **Wake word:** configured phrases and detection threshold.
 - **Audio:** input/output devices, speech threshold, silence duration, and listening limits.
 - **Speech recognition:** model, language, device, and compute type.
-- **Language model:** endpoint, model name, temperature, conversation history, and related options.
+- **Language model:** Ollama endpoint, model name, temperature, conversation history, and related options.
+
+### Required language model
+
+The default configuration uses **Qwen3 8B** with Ollama:
+
+```bash
+ollama pull qwen3:8b
+```
+
+Make sure Ollama is running, then start JARVIS. If you want to use a different model, first download it in Ollama and change the `llm.model` value in `config.yaml` to that model's exact name. For example:
+
+```yaml
+llm:
+  url: http://localhost:11434
+  model: qwen3:8b
+```
+
+The alternative model **must support tool/function calling through Ollama**. JARVIS uses this capability to let the model request available tools, including tools for interacting with the filesystem. Models without tool-calling support may still produce text responses, but they cannot reliably use JARVIS tools.
 - **Text-to-speech:** voice model and speaking speed.
 - **Assistant personality:** language, tone, and behavior instructions.
 
@@ -268,9 +289,10 @@ The expected release archive is `Jarvis-Windows-x64.zip`. Extract it once. The e
 
 ### Language model is unavailable
 
-- Confirm that the configured model service is running and reachable.
+- Confirm that Ollama is installed, running, and reachable at the configured URL.
 - Verify the model name and endpoint in `config.yaml`.
-- Make sure the model has been downloaded by the runtime you use.
+- Make sure the model has been downloaded, for example with `ollama pull qwen3:8b`.
+- If you selected a model other than Qwen3 8B, verify that it supports tool/function calling through Ollama; without this capability, JARVIS tools such as filesystem operations will not work correctly.
 
 ### A tool is unavailable on the current OS
 
