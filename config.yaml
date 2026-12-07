@@ -56,5 +56,10 @@ weather:
   units: "metric"             # imperial = Fahrenheit, metric = Celsius
 
 news:
-  # Add RSS/Atom feed URLs here; Morning Show reads headlines from these feeds.
-  sources: []
+  # Russian-language RSS feeds for the Morning Show (no VKontakte).
+  # vc.ru is a separate publication and its RSS feed does not require a VK account.
+  sources:
+    - https://www.gazeta.ru/export/rss/first.xml
+    - https://vc.ru/rss/all
+    - https://www.vesti.ru/vesti.rss
+    - https://trashbox.ru/feed/news/
