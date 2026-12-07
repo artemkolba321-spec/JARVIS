@@ -24,9 +24,9 @@ class WeatherTests(unittest.TestCase):
     def test_clothing_advice_mentions_rain_and_cold(self):
         advice = clothing_advice({
             "feels_like": 28, "units": "imperial",
-            "description": "light rain", "wind_speed": 8,
+            "description": "небольшой дождь", "wind_speed": 8,
         })
-        self.assertIn("тёплую куртку", advice)
+        self.assertIn("зимнюю куртку", advice)
         self.assertIn("зонт", advice)
 
     def test_report_contains_city_and_fahrenheit(self):
