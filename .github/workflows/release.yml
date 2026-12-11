@@ -83,6 +83,54 @@ jobs:
           if-no-files-found: error
           retention-days: 30
   
+  build-android-apk:
+    name: Build Android APK (ARM64)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 210
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up host Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Android host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential git curl zip unzip \
+            openjdk-17-jdk libffi-dev libssl-dev zlib1g-dev
+          echo "JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64" >> "$GITHUB_ENV"
+          echo "/usr/lib/jvm/java-17-openjdk-amd64/bin" >> "$GITHUB_PATH"
+
+      - name: Install pinned PySide6 deploy tool
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+          python -m pip install --user "PySide6==6.12.1"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Validate Android project
+        run: |
+          python -m py_compile android_app/main.py android_app/android_backend.py
+          python tests/check_android_project.py
+          python tests/check_android_build_contract.py
+
+      - name: Build ARM64 debug APK
+        env:
+          JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
+          PIP_BREAK_SYSTEM_PACKAGES: "1"
+        run: bash android_app/build-apk.sh
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-Android-arm64
+          path: dist/android/Jarvis-Android-arm64-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
   publish-release:
     name: Publish or Update GitHub Release
     runs-on: ubuntu-22.04
