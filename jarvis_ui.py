@@ -136,6 +136,7 @@ class JarvisBackend(QObject):
         bridge.todoChanged.connect(self.refreshTodoTasks)
         bridge.todoOpenRequested.connect(self.requestTodoOpen)
         self.refreshInputDevices()
+        self.refreshOutputDevices()
         self.refreshModels()
 
     @Property("QVariantList", notify=todoChanged)
