@@ -1,16 +1,13 @@
-"""Platform-specific operations for Jarvis (Linux, Windows, Android).
+"""Platform-specific operations for the Jarvis desktop assistant (Linux and Windows).
 
 The agent exposes one set of semantic tools. This module selects the native
-implementation for the current OS. Android intentionally has no general shell,
-service manager, or package manager access.
+implementation for the current desktop operating system.
 """
 from __future__ import annotations
 
-import os
 import platform as _platform
 import re
 import shutil
-import sys
 from pathlib import Path
 
 
@@ -19,12 +16,7 @@ class UnsupportedPlatformError(RuntimeError):
 
 
 def detect_platform() -> str:
-    """Return linux, windows, android, or unsupported."""
-    if sys.platform == "android" or hasattr(sys, "getandroidapilevel"):
-        return "android"
-    # python-for-android / embedded Android runtimes expose these markers.
-    if os.environ.get("ANDROID_ARGUMENT") and os.environ.get("ANDROID_ROOT"):
-        return "android"
+    """Return linux, windows, or unsupported."""
     name = _platform.system().lower()
     if name == "windows":
         return "windows"
@@ -60,16 +52,6 @@ class PlatformAdapter:
         return None
 
     def capabilities(self) -> dict:
-        if self.system == "android":
-            return {
-                "platform": "android",
-                "shell": False,
-                "service_control": False,
-                "package_manager": False,
-                "files": "app-private storage and user-selected documents only",
-                "web_search": True,
-                "note": "For computer system tasks, connect to the Jarvis Core running on the PC.",
-            }
         if self.system == "windows":
             return {
                 "platform": "windows",
@@ -100,14 +82,6 @@ class PlatformAdapter:
 
     def system_instructions(self) -> str:
         caps = self.capabilities()
-        if self.system == "android":
-            return (
-                "ТЕКУЩАЯ ПЛАТФОРМА: ANDROID. Доступны файловые операции только в хранилище "
-                "приложения и через явно выбранные пользователем документы, а также Web Search. "
-                "НЕ вызывай bash/run_command, service_control или package_manager: на Android "
-                "они недоступны. Для управления компьютером попроси подключиться к Jarvis Core "
-                "на ПК. Не предлагай root, adb shell или обход песочницы."
-            )
         if self.system == "windows":
             return (
                 "ТЕКУЩАЯ ПЛАТФОРМА: WINDOWS. Команды выполняются в PowerShell, не в Bash. "
@@ -173,8 +147,6 @@ class PlatformAdapter:
             sh = shutil.which("sh")
             if sh:
                 return [sh, "-lc", command]
-        if self.system == "android":
-            raise UnsupportedPlatformError("На Android произвольный shell отключён.")
         raise UnsupportedPlatformError(f"Shell не поддерживается на платформе {self.system}.")
 
     def is_safe_readonly_command(self, command: str) -> bool:

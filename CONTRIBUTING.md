@@ -33,7 +33,7 @@ fix/windows-archive-layout
 improve/startup-performance
 docs/installation-guide
 refactor/platform-adapter
-test/android-build-checks
+test/desktop-build-checks
 ci/release-workflow
 ```
 
@@ -65,7 +65,7 @@ Supported types:
 | `refactor` | Internal code change without intended behavior change | `refactor: isolate audio backend` |
 | `test` | Add or update tests | `test: cover platform detection` |
 | `build` | Build system or dependency changes | `build: pin deployment tool version` |
-| `ci` | CI/CD workflow changes | `ci: cache Android toolchain` |
+| `ci` | CI/CD workflow changes | `ci: simplify desktop release workflow` |
 | `chore` | Maintenance that does not fit another type | `chore: update ignore rules` |
 
 Examples:
@@ -74,7 +74,7 @@ Examples:
 feat(agent): add web page summaries
 fix(windows): resolve bundled resource path
 improve(audio): make wake-word feedback clearer
-perf(android): reduce application startup work
+perf(startup): reduce application startup work
 docs: update quick-start instructions
 ```
 
@@ -119,14 +119,13 @@ Other commit types are not included in those three user-facing sections. If the 
 - Keep UI components consistent with the existing JARVIS design.
 - Use clear object and property names.
 - Avoid putting business logic in QML when it belongs in Python.
-- Check that UI changes remain usable at the supported desktop/mobile sizes.
+- Check that UI changes remain usable at supported desktop window sizes.
 - Ensure controls have meaningful labels and accessible interaction states.
 
 ### Platform-specific behavior
 
 - Check platform capabilities instead of assuming that a command or service exists.
-- Do not invoke Linux-only commands on Windows or desktop shell commands on Android.
-- Keep Android permissions and filesystem access as narrow as possible.
+- Do not invoke Linux-only commands on Windows or Windows-only commands on Linux.
 - Provide a clear unsupported-platform response instead of silently attempting an unavailable operation.
 
 ### Security and user data

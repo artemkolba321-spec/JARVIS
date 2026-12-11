@@ -4,7 +4,6 @@
 Examples:
   python scripts/export_qml_logo.py --all
   python scripts/export_qml_logo.py --source desktop --output dist/jarvis.png
-  python scripts/export_qml_logo.py --source android --size 2048
 """
 from __future__ import annotations
 
@@ -28,7 +27,6 @@ ROOT = Path(__file__).resolve().parents[1]
 QML_SOURCES = {
     "desktop": ROOT / "ui/qml/Desktop.qml",
     "mobile": ROOT / "ui/qml/Mobile.qml",
-    "android": ROOT / "android_app/ui/qml/Android.qml",
 }
 
 
@@ -99,43 +97,10 @@ class DesktopDummy(QObject):
     def importGGUF(self, _path, _tag): pass
 
 
-class AndroidDummy(QObject):
-    """Offline view-model stub for the Android QML screen."""
 
-    @Property(str, constant=True)
-    def apiToken(self): return ""
-
-    @Property(bool, constant=True)
-    def busy(self): return False
-
-    @Property(bool, constant=True)
-    def connected(self): return False
-
-    @Property("QVariantList", constant=True)
-    def messages(self): return []
-
-    @Property(str, constant=True)
-    def modelName(self): return "JARVIS"
-
-    @Property(str, constant=True)
-    def serverUrl(self): return ""
-
-    @Property(str, constant=True)
-    def statusText(self): return "OFFLINE RENDER"
-
-    @Slot()
-    def clearChat(self): pass
-
-    @Slot(str, result=bool)
-    def sendMessage(self, _message): return False
-
-    @Slot(str, str)
-    def saveConnection(self, _server, _token): pass
-
-
-def render_one(app: QGuiApplication, source: Path, output: Path, size: int, android: bool) -> None:
+def render_one(app: QGuiApplication, source: Path, output: Path, size: int) -> None:
     engine = QQmlApplicationEngine()
-    backend = AndroidDummy() if android else DesktopDummy()
+    backend = DesktopDummy()
     engine.rootContext().setContextProperty("jarvis", backend)
     engine.load(QUrl.fromLocalFile(str(source)))
 
@@ -192,7 +157,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Export JARVIS QML reactor logo as transparent PNG.")
     parser.add_argument(
         "--source",
-        choices=("desktop", "mobile", "android", "all"),
+        choices=("desktop", "mobile", "all"),
         default="all",
         help="Which QML logo to render (default: all).",
     )
@@ -220,7 +185,7 @@ def main() -> int:
             failures += 1
             continue
         try:
-            render_one(app, source, output, args.size, android=(name == "android"))
+            render_one(app, source, output, args.size)
         except Exception as exc:  # noqa: BLE001
             print(f"[{name}] ERROR: {exc}", file=sys.stderr)
             failures += 1

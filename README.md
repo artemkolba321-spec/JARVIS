@@ -1,10 +1,10 @@
 # JARVIS
 
-**A cross-platform voice-controlled AI assistant for desktop and Android.**
+**A cross-platform voice-controlled AI assistant for Linux and Windows desktop.**
 
 JARVIS is a personal assistant project built with Python and PySide6. It combines a graphical interface, wake-word activation, speech recognition, a language model, web search, text-to-speech, and tools for working with files and the host system.
 
-The project currently targets **Linux x86_64**, **Windows x64**, and **Android ARM64**. Platform capabilities differ: Android runs with a restricted environment and does not expose the desktop shell or service-management tools.
+The project targets **Linux x86_64** and **Windows x64** desktop systems.
 
 > **Development status:** JARVIS is under active development. Release builds may be marked as pre-releases and should be treated as experimental. Back up important data before testing tools that can modify files or system settings.
 
@@ -36,7 +36,7 @@ The project currently targets **Linux x86_64**, **Windows x64**, and **Android A
 - **System-tray controls** — control the desktop assistant and mute/disable microphone listening from its interface or tray integration where supported.
 - **Configurable models and voice** — adjust the language model, speech-recognition model, voice, and assistant personality.
 - **Morning Show** — a YAML-triggered spoken briefing with OpenWeatherMap weather, clothing advice, and headlines from configured RSS/Atom feeds.
-- **To-Do List** — a persistent task list with voice commands, a desktop window, and a mobile modal synchronized through the authenticated Jarvis Core API.
+- **To-Do List** — a persistent task list with voice commands and a dedicated desktop window.
 - **Cross-platform architecture** — platform-specific operations are isolated behind a platform adapter.
 
 Some features depend on the operating system, installed services, model availability, and configuration. See [Platform support](#platform-support).
@@ -47,9 +47,6 @@ Some features depend on the operating system, installed services, model availabi
 |---|---|---|
 | Linux x86_64 | `Jarvis-Linux-x86_64.AppImage` | Desktop build. Uses the Linux platform adapter. |
 | Windows x64 | `Jarvis-Windows-x64.zip` | Standalone application package. Extract the complete ZIP before launching `Jarvis.exe`; keep the accompanying runtime files together. |
-| Android ARM64 | `Jarvis-Android-arm64-debug.apk` | Debug APK for testing/sideloading. Not a Play Store release. Android has restricted system-tool access. |
-
-The Android build does not provide arbitrary shell access, desktop service control, or desktop package-manager operations. For computer-management tasks from Android, the application may need to connect to a Jarvis Core running on a desktop.
 
 ## Download
 
@@ -59,7 +56,6 @@ Choose the artifact for your platform:
 
 - **Linux:** download the AppImage, make it executable, and launch it.
 - **Windows:** download and extract the complete ZIP archive, then run `Jarvis.exe` from the extracted directory. Do not move the EXE away from its bundled runtime files.
-- **Android:** download the ARM64 debug APK and install it using Android's supported sideloading flow. Android may ask you to allow installation from the app used to open the APK.
 
 Only download release files from this repository. Because releases are experimental, review release notes before upgrading.
 
@@ -89,13 +85,13 @@ Text-to-speech
 Speakers
 ```
 
-The desktop interface is implemented with PySide6 and QML. The assistant logic and tool implementations are kept separate from platform-specific behavior. The Android client has its own entry point and backend, with a more restrictive capability set.
+The desktop interface is implemented with PySide6 and QML. The assistant logic and tool implementations are kept separate from platform-specific behavior.
 
 ## Requirements
 
 ### Running a release build
 
-- A supported 64-bit platform (Linux x86_64, Windows x64, or Android ARM64).
+- A supported 64-bit desktop platform (Linux x86_64 or Windows x64).
 - A working microphone and audio output for voice interaction.
 - **Ollama** installed and running (the default endpoint is `http://localhost:11434`).
 - A language model with **tool-calling support** available in Ollama. **Qwen3 8B (`qwen3:8b`) is the recommended default and the model used by the default configuration.**
@@ -157,8 +153,6 @@ The exact resource requirements depend on the selected language model and speech
    python buddy.py
    ```
 
-The Android client is maintained separately under `android_app/`; see [Build](#build) for the automated Android build pipeline.
-
 ## Configuration
 
 JARVIS settings are managed through the application interface. The application synchronizes these settings with `config.yaml` automatically; users should not need to edit that file manually.
@@ -176,7 +170,7 @@ Configure the OpenWeatherMap API key, city, and temperature units in the JARVIS 
 
 ### To-Do List
 
-The To-Do List stores tasks locally in the per-user application data directory (`tasks.json`). On desktop, the task list opens in a separate window; in the Android companion, it opens in a modal that closes when the user taps outside it. Both interfaces use the same task store on Jarvis Core. The Android companion accesses it through the authenticated `/v1/todo` API on the trusted LAN/VPN connection; do not expose that API to the public Internet.
+The To-Do List stores tasks locally in the per-user application data directory (`tasks.json`) and opens in a separate desktop window.
 
 Voice commands supported by the desktop assistant:
 
@@ -185,8 +179,6 @@ Voice commands supported by the desktop assistant:
 - “Убери задачу: название” — permanently delete a task.
 - “Отметь задачу название выполненной” — mark it complete.
 - “Отмени задачу название” — clear its completed status without deleting it.
-
-The Android companion can open the same list from its **Задачи** button or by sending a supported To-Do phrase in chat.
 
 ### Required language model
 
@@ -209,7 +201,6 @@ Make a backup before editing configuration. Some settings are applied only after
 JARVIS can interact with files and, on supported desktop platforms, run commands and manage selected system resources. These capabilities are powerful and should be used carefully.
 
 - File tools are restricted to the configured project directory and the user's `JarvisWorkspace` locations.
-- Android intentionally does not expose a general-purpose shell, desktop service manager, or package manager.
 - System-level changes, package installation/removal, and service operations may require operating-system permissions.
 - Review commands and file changes before approving or relying on them.
 - Test new or experimental builds with non-critical data and keep backups.
@@ -240,23 +231,13 @@ The Windows workflow uses Windows Server 2022 and the Visual Studio 2022 MSVC to
 
 The output is `dist/release/Jarvis-Windows-x64.zip`. The ZIP contains the executable and its runtime files; distribute the whole archive, not the EXE by itself.
 
-### Android ARM64 APK
-
-The Android workflow uses Ubuntu 22.04, JDK 17, PySide6 Android deployment tooling, and the Android SDK/NDK toolchain. The build script is:
-
-```bash
-bash android_app/build-apk.sh
-```
-
-The current pipeline produces a debug APK for ARM64 testing/sideloading.
-
 ## Releases and CI/CD
 
 The GitHub Actions workflow builds the supported platform artifacts and publishes a GitHub Release for version tags matching `v*`.
 
 The release pipeline is designed to:
 
-1. Validate the source and build Linux, Windows, and Android targets.
+1. Validate the source and build Linux and Windows desktop targets.
 2. Stop before publication if any required platform build fails.
 3. Collect the artifacts produced by the successful build jobs.
 4. Create or update the GitHub Release for the version tag and attach the platform files.
@@ -286,7 +267,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for branch and commit conventions.
 | `eyes.py` | Legacy animated-eyes interface component |
 | `config.yaml` | Main assistant configuration |
 | `ui/qml/` | Desktop and mobile QML interface |
-| `android_app/` | Android application, backend, QML, and build configuration |
 | `scripts/` | Validation and desktop packaging scripts |
 | `.github/workflows/` | GitHub Actions workflows |
 | `BUILD_MATRIX.md` | Supported release targets and build details |
@@ -313,14 +293,13 @@ The expected release archive is `Jarvis-Windows-x64.zip`. Extract it once. The e
 
 ### A tool is unavailable on the current OS
 
-Check the platform capability information. Some tools are intentionally unavailable on Android and may depend on installed utilities or permissions on Linux and Windows.
+Check the platform capability information. Some tools may depend on installed utilities or permissions on Linux and Windows.
 
 ### Build fails
 
 - Read the first failing step in the GitHub Actions log.
 - Check that the required build dependencies and toolchain versions match the workflow.
 - For Windows, verify that the MSVC environment is initialized and `dumpbin` is available.
-- For Android, check the JDK, SDK/NDK provisioning, and PySide6 Android deployment logs.
 
 ## Contributing
 

@@ -1,5 +1,0 @@
-[project]
-name = "jarvis-mobile"
-version = "0.1.0"
-description = "Jarvis Android companion client"
-requires-python = ">=3.11"

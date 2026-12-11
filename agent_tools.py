@@ -86,12 +86,12 @@ TOOLS = [
     schema("append_file", "Добавить текст в конец существующего файла.", {"path": {"type": "string"}, "content": {"type": "string"}}, ["path", "content"]),
     schema("list_files", "Показать файлы и папки. Используй вместо OS-specific dir/ls.", {"path": {"type": "string"}}, []),
     schema("search_files", "Искать имя файла или текст внутри файлов.", {"query": {"type": "string"}, "path": {"type": "string"}}, ["query"]),
-    schema("bash", "Выполнить команду в нативной оболочке этой ОС: PowerShell на Windows или Bash на Linux. На Android системная оболочка недоступна. Для просмотра файлов предпочитай list_files.", {"command": {"type": "string"}}, ["command"]),
+    schema("bash", "Выполнить команду в нативной оболочке: PowerShell на Windows или Bash на Linux. Для просмотра файлов предпочитай list_files.", {"command": {"type": "string"}}, ["command"]),
     schema("web_search", "Искать сайты и информацию в интернете.", {"query": {"type": "string"}}, ["query"]),
     schema("youtube_search", "Искать видео на YouTube и возвращать названия, каналы, длительность и ссылки.", {"query": {"type": "string"}}, ["query"]),
     schema("web_open", "Открыть публичную веб-страницу и извлечь её текст.", {"url": {"type": "string"}}, ["url"]),
-    schema("service_control", "Посмотреть состояние или управлять службами текущей ОС. Linux: пользовательские systemd services. Windows: Windows Services. На Android недоступно.", {"action": {"type": "string", "enum": ["status", "is-active", "start", "stop", "restart", "enable", "disable"]}, "service": {"type": "string"}}, ["action", "service"]),
-    schema("package_manager", "Искать, устанавливать или удалять пакеты через нативный менеджер ОС: pacman/apt/dnf/zypper на Linux, winget на Windows. На Android недоступно.", {"action": {"type": "string", "enum": ["query", "install", "remove"]}, "packages": {"type": "array", "items": {"type": "string"}}}, ["action", "packages"]),
+    schema("service_control", "Посмотреть состояние или управлять службами текущей ОС. Linux: пользовательские systemd services. Windows: Windows Services.", {"action": {"type": "string", "enum": ["status", "is-active", "start", "stop", "restart", "enable", "disable"]}, "service": {"type": "string"}}, ["action", "service"]),
+    schema("package_manager", "Искать, устанавливать или удалять пакеты через нативный менеджер ОС: pacman/apt/dnf/zypper на Linux, winget на Windows.", {"action": {"type": "string", "enum": ["query", "install", "remove"]}, "packages": {"type": "array", "items": {"type": "string"}}}, ["action", "packages"]),
 ]
 
 
@@ -370,7 +370,7 @@ def run_native_command(command, workspace):
     if _contains_elevation(command):
         return "Запуск с повышением прав заблокирован. Jarvis не выполняет sudo, su, runas или обход UAC."
     if not PLATFORM.supports_shell:
-        return "На Android произвольное выполнение системных команд отключено. Подключись к Jarvis Core на компьютере для системных задач."
+        return "Произвольное выполнение системных команд недоступно на этой платформе."
     native = PLATFORM.normalize_command(command)
     argv = PLATFORM.shell_argv(native)
     result = subprocess.run(argv, cwd=str(workspace), capture_output=True, text=True,
@@ -390,7 +390,7 @@ def _run_safe_command(command, workspace):
 
 def service_action(args):
     if not PLATFORM.supports_service_control:
-        return "Управление системными службами недоступно на Android."
+        return "Управление системными службами недоступно на этой платформе."
     action = str(args.get("action", ""))
     service = str(args.get("service", "")).strip()
     if not re.fullmatch(r"[A-Za-z0-9_.@:-]+", service):
@@ -480,7 +480,7 @@ def package_action(args):
         else:
             return "Неизвестный менеджер пакетов Linux."
     else:
-        return "Менеджер пакетов недоступен на Android. Используй системный магазин приложений."
+        return "Менеджер пакетов недоступен на этой платформе."
 
     if PLATFORM.system == "linux" and not shutil.which("pkexec"):
         return "pkexec не найден. Установка/удаление через графическое подтверждение прав недоступна."
@@ -528,7 +528,7 @@ def execute(name, args, workspace):
             if not command:
                 return "Пустая команда."
             if not PLATFORM.supports_shell:
-                return "На Android нет доступа к произвольной системной оболочке. Подключись к Jarvis Core на компьютере."
+                return "Произвольная системная оболочка недоступна на этой платформе."
             if _contains_elevation(command):
                 return "Запуск с повышением прав заблокирован. Jarvis не выполняет sudo, su, runas или обход UAC."
             if PLATFORM.is_safe_readonly_command(command):
@@ -536,7 +536,7 @@ def execute(name, args, workspace):
             return queue_approval(key, "command", {"command": command}, f"команду нативной оболочки: {PLATFORM.normalize_command(command)}")
         if name == "service_control":
             if not PLATFORM.supports_service_control:
-                return "На Android управление системными службами недоступно."
+                return "Управление системными службами недоступно на этой платформе."
             action = args.get("action")
             if action not in {"status", "is-active", "start", "stop", "restart", "enable", "disable"}:
                 return "Неизвестное действие управления службами."
@@ -544,8 +544,6 @@ def execute(name, args, workspace):
                 return service_action(args)
             return queue_approval(key, "service_control", args, f"управление службой {args.get('service')}: {action}")
         if name == "package_manager":
-            if PLATFORM.system == "android":
-                return "На Android установка системных пакетов из агента отключена. Используй Google Play или установку APK через системный интерфейс."
             action = args.get("action")
             if action not in {"query", "install", "remove"}:
                 return "Неизвестное действие package_manager."
