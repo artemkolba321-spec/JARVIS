@@ -90,6 +90,8 @@ class JarvisBackend(QObject):
     modelChanged = Signal()
     inputDevicesChanged = Signal()
     inputDeviceChanged = Signal()
+    outputDevicesChanged = Signal()
+    outputDeviceChanged = Signal()
     availableModelsChanged = Signal()
     settingsMessageChanged = Signal()
     importRunningChanged = Signal()
@@ -115,7 +117,9 @@ class JarvisBackend(QObject):
         self._wake = Path(self._wake).stem.replace("_", " ").upper()
         self._ollama_url = str(cfg.get("llm", {}).get("url", "http://localhost:11434")).rstrip("/")
         self._input_devices = []
+        self._output_devices = []
         self._input_device = "default" if cfg.get("audio", {}).get("input_device") is None else str(cfg["audio"]["input_device"])
+        self._output_device = "default" if cfg.get("audio", {}).get("output_device") is None else str(cfg["audio"]["output_device"])
         self._available_models = []
         self._settings_message = "Изменения применяются после перезапуска Jarvis."
         self._import_running = False
@@ -204,6 +208,14 @@ class JarvisBackend(QObject):
     def inputDevice(self):
         return self._input_device
 
+    @Property("QVariantList", notify=outputDevicesChanged)
+    def outputDevices(self):
+        return self._output_devices
+
+    @Property(str, notify=outputDeviceChanged)
+    def outputDevice(self):
+        return self._output_device
+
     @Property("QVariantList", notify=availableModelsChanged)
     def availableModels(self):
         return self._available_models
@@ -279,35 +291,70 @@ class JarvisBackend(QObject):
         temp.write_text("".join(lines), encoding="utf-8")
         temp.replace(self._config_path)
 
-    @Slot()
-    def refreshInputDevices(self):
-        devices = [{"label": "Системный микрофон по умолчанию", "value": "default"}]
+    def _audio_device_options(self, direction):
+        devices = [{"label": "Системное устройство по умолчанию",
+                    "detail": "Выбором управляет PipeWire / PulseAudio",
+                    "value": "default"}]
         try:
             import sounddevice as sd
+            hostapis = sd.query_hostapis()
             for index, info in enumerate(sd.query_devices()):
-                if int(info.get("max_input_channels", 0)) > 0:
-                    name = str(info.get("name", f"Устройство {index}"))
-                    devices.append({"label": f"{index} · {name}", "value": str(index)})
+                channels = int(info.get("max_input_channels" if direction == "input" else "max_output_channels", 0))
+                if channels <= 0:
+                    continue
+                name = str(info.get("name", f"Устройство {index}"))
+                host_index = int(info.get("hostapi", -1))
+                host_name = str(hostapis[host_index].get("name", "Audio")) if 0 <= host_index < len(hostapis) else "Audio"
+                rate = int(info.get("default_samplerate", 0))
+                channel_word = "канал" if channels == 1 else "канала" if channels < 5 else "каналов"
+                devices.append({
+                    "label": name,
+                    "detail": f"{host_name} · до {channels} {channel_word} · {rate} Hz",
+                    "value": str(index),
+                })
         except Exception as exc:
-            log.warning("Could not enumerate audio input devices: %s", exc)
-            self._set_message(f"Не удалось получить список микрофонов: {exc}")
-        self._input_devices = devices
+            log.warning("Could not enumerate %s audio devices: %s", direction, exc)
+            self._set_message(f"Не удалось получить список аудиоустройств: {exc}")
+        return devices
+
+    @Slot()
+    def refreshInputDevices(self):
+        self._input_devices = self._audio_device_options("input")
         self.inputDevicesChanged.emit()
+
+    @Slot()
+    def refreshOutputDevices(self):
+        self._output_devices = self._audio_device_options("output")
+        self.outputDevicesChanged.emit()
+
+    def _saveAudioDevice(self, direction, device_value):
+        key = "input_device" if direction == "input" else "output_device"
+        try:
+            value = None if str(device_value) == "default" else int(device_value)
+            self._save_config_value("audio", key, value)
+            self._cfg.setdefault("audio", {})[key] = value
+            if direction == "input":
+                self._input_device = "default" if value is None else str(value)
+                self.inputDeviceChanged.emit()
+                label = "Микрофон"
+            else:
+                self._output_device = "default" if value is None else str(value)
+                self.outputDeviceChanged.emit()
+                label = "Динамик"
+            self._set_message(f"{label} сохранён. Перезапусти Jarvis, чтобы применить устройство.")
+            return True
+        except Exception as exc:
+            log.exception("Could not save %s audio device", direction)
+            self._set_message(f"Не удалось сохранить устройство: {exc}")
+            return False
 
     @Slot(str, result=bool)
     def saveInputDevice(self, device_value):
-        try:
-            value = None if str(device_value) == "default" else int(device_value)
-            self._save_config_value("audio", "input_device", value)
-            self._cfg.setdefault("audio", {})["input_device"] = value
-            self._input_device = "default" if value is None else str(value)
-            self.inputDeviceChanged.emit()
-            self._set_message("Микрофон сохранён. Перезапусти Jarvis, чтобы применить устройство.")
-            return True
-        except Exception as exc:
-            log.exception("Could not save microphone setting")
-            self._set_message(f"Не удалось сохранить микрофон: {exc}")
-            return False
+        return self._saveAudioDevice("input", device_value)
+
+    @Slot(str, result=bool)
+    def saveOutputDevice(self, device_value):
+        return self._saveAudioDevice("output", device_value)
 
     @Slot(str, str, str, result=bool)
     def saveWeatherSettings(self, api_key, city, units):
