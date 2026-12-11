@@ -266,7 +266,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for branch and commit conventions.
 | `jarvis_remote_api.py` | Remote/core API functionality |
 | `eyes.py` | Legacy animated-eyes interface component |
 | `config.yaml` | Main assistant configuration |
-| `ui/qml/` | Desktop and mobile QML interface |
+| `ui/qml/` | Desktop QML interface and compact layout |
 | `scripts/` | Validation and desktop packaging scripts |
 | `.github/workflows/` | GitHub Actions workflows |
 | `BUILD_MATRIX.md` | Supported release targets and build details |
