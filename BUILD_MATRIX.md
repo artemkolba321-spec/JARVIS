@@ -13,4 +13,3 @@ A release tag `v*` builds both desktop targets. GitHub Release publication only 
 - `dumpbin` must be available in PATH; `ilammy/msvc-dev-cmd@v1` initializes the toolchain.
 - Qt's `pyside6-deploy` produces a standalone `.dist` directory containing the `.exe` and runtime files. The CI compresses the complete directory into a ZIP so users do not receive a nonfunctional EXE without its DLLs/plugins.
 - The build prefers `jarvis_ui.py` as the QML GUI entry point and falls back to `buddy.py` if absent.
-- Android build is independent of the desktop Windows build.
