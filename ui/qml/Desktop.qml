@@ -733,34 +733,38 @@ ApplicationWindow {
                         contentItem: Text { text: parent.text; color: "#8ADFF0"; font.pixelSize: 19; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                     }
                 }
-                Text { text: "Нажми на нужное устройство. Выбранная строка будет отмечена галочкой."; color: "#8EAABB"; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                Repeater {
+                Text { text: "Нажми на список, чтобы выбрать микрофон."; color: "#8EAABB"; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                ComboBox {
+                    id: inputDeviceCombo
+                    Layout.fillWidth: true
                     model: jarvis.inputDevices
-                    delegate: Rectangle {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 57
-                        radius: 10
-                        color: String(modelData.value) === jarvis.inputDevice ? "#123344" : "#0B1722"
-                        border.color: String(modelData.value) === jarvis.inputDevice ? "#42B9D0" : "#263D4D"
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            spacing: 10
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 3
-                                Text { text: modelData.label; color: "#D7EAF3"; font.pixelSize: 11; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
-                                Text { text: modelData.detail || ""; color: "#7896A8"; font.pixelSize: 9; elide: Text.ElideRight; Layout.fillWidth: true }
-                            }
-                            Text { text: String(modelData.value) === jarvis.inputDevice ? "✓" : ""; color: "#62D8E8"; font.pixelSize: 18; font.bold: true }
+                    textRole: "label"
+                    valueRole: "value"
+                    currentIndex: {
+                        for (var i = 0; i < jarvis.inputDevices.length; ++i)
+                            if (String(jarvis.inputDevices[i].value) === jarvis.inputDevice) return i
+                        return -1
+                    }
+                    onActivated: jarvis.saveInputDevice(String(currentValue))
+                    background: Rectangle { radius: 9; color: "#0B1722"; border.color: "#285168" }
+                    contentItem: Text {
+                        leftPadding: 10
+                        rightPadding: 30
+                        text: inputDeviceCombo.displayText || "Выбери микрофон"
+                        color: "#D7EAF3"
+                        font.pixelSize: 11
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                    }
+                    indicator: Text { x: inputDeviceCombo.width - width - 12; anchors.verticalCenter: parent.verticalCenter; text: "▾"; color: "#8ADFF0"; font.pixelSize: 16 }
+                    delegate: ItemDelegate {
+                        width: inputDeviceCombo.width
+                        contentItem: Column {
+                            spacing: 2
+                            Text { text: modelData.label; color: "#D7EAF3"; font.pixelSize: 11; elide: Text.ElideRight }
+                            Text { text: modelData.detail || ""; color: "#7896A8"; font.pixelSize: 9; elide: Text.ElideRight }
                         }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: jarvis.saveInputDevice(String(modelData.value))
-                        }
+                        background: Rectangle { color: highlighted ? "#1A4054" : "#101C29" }
                     }
                 }
 
@@ -775,33 +779,37 @@ ApplicationWindow {
                     }
                 }
                 Text { text: "Выбери устройство, через которое Jarvis будет говорить."; color: "#8EAABB"; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                Repeater {
+                ComboBox {
+                    id: outputDeviceCombo
+                    Layout.fillWidth: true
                     model: jarvis.outputDevices
-                    delegate: Rectangle {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 57
-                        radius: 10
-                        color: String(modelData.value) === jarvis.outputDevice ? "#123344" : "#0B1722"
-                        border.color: String(modelData.value) === jarvis.outputDevice ? "#42B9D0" : "#263D4D"
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            spacing: 10
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 3
-                                Text { text: modelData.label; color: "#D7EAF3"; font.pixelSize: 11; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
-                                Text { text: modelData.detail || ""; color: "#7896A8"; font.pixelSize: 9; elide: Text.ElideRight; Layout.fillWidth: true }
-                            }
-                            Text { text: String(modelData.value) === jarvis.outputDevice ? "✓" : ""; color: "#62D8E8"; font.pixelSize: 18; font.bold: true }
+                    textRole: "label"
+                    valueRole: "value"
+                    currentIndex: {
+                        for (var i = 0; i < jarvis.outputDevices.length; ++i)
+                            if (String(jarvis.outputDevices[i].value) === jarvis.outputDevice) return i
+                        return -1
+                    }
+                    onActivated: jarvis.saveOutputDevice(String(currentValue))
+                    background: Rectangle { radius: 9; color: "#0B1722"; border.color: "#285168" }
+                    contentItem: Text {
+                        leftPadding: 10
+                        rightPadding: 30
+                        text: outputDeviceCombo.displayText || "Выбери динамики"
+                        color: "#D7EAF3"
+                        font.pixelSize: 11
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                    }
+                    indicator: Text { x: outputDeviceCombo.width - width - 12; anchors.verticalCenter: parent.verticalCenter; text: "▾"; color: "#8ADFF0"; font.pixelSize: 16 }
+                    delegate: ItemDelegate {
+                        width: outputDeviceCombo.width
+                        contentItem: Column {
+                            spacing: 2
+                            Text { text: modelData.label; color: "#D7EAF3"; font.pixelSize: 11; elide: Text.ElideRight }
+                            Text { text: modelData.detail || ""; color: "#7896A8"; font.pixelSize: 9; elide: Text.ElideRight }
                         }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: jarvis.saveOutputDevice(String(modelData.value))
-                        }
+                        background: Rectangle { color: highlighted ? "#1A4054" : "#101C29" }
                     }
                 }
 
