@@ -29,7 +29,7 @@ config["python"]["python_path"] = sys.executable
 config["nuitka"]["mode"] = "standalone"
 
 qml_files = []
-for candidate in ("ui/qml/Desktop.qml", "ui/qml/Mobile.qml"):
+for candidate in ("ui/qml/Desktop.qml", "ui/qml/Mobile.qml", "ui/qml/Holographic.qml"):
     if (root / candidate).is_file():
         qml_files.append(candidate)
 config["qt"]["qml_files"] = ",".join(qml_files)
