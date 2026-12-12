@@ -7,7 +7,7 @@ PY="${PYTHON:-python}"
 DEPLOY="$(command -v pyside6-deploy || true)"
 [[ -n "$DEPLOY" ]] || { echo 'pyside6-deploy is not installed.' >&2; exit 2; }
 
-for f in buddy.py jarvis_ui.py brain.py agent_tools.py platform_adapter.py config.yaml ui/qml/Desktop.qml ui/qml/Mobile.qml; do
+for f in buddy.py jarvis_ui.py brain.py agent_tools.py platform_adapter.py config.yaml ui/qml/Desktop.qml ui/qml/Mobile.qml ui/qml/Holographic.qml; do
   [[ -f "$f" ]] || { echo "Missing required file: $f" >&2; exit 2; }
 done
 
@@ -32,7 +32,7 @@ c["app"]["project_dir"] = str(Path.cwd())
 c["app"]["input_file"] = "buddy.py"
 c["app"]["exec_directory"] = "./dist"
 c["python"]["python_path"] = str(Path(os.sys.executable).resolve())
-c["qt"]["qml_files"] = "ui/qml/Desktop.qml,ui/qml/Mobile.qml"
+c["qt"]["qml_files"] = "ui/qml/Desktop.qml,ui/qml/Mobile.qml,ui/qml/Holographic.qml"
 extra = [
     "--include-data-dir=ui/qml=ui/qml",
     "--include-data-file=config.yaml=config.yaml",
