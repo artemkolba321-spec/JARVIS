@@ -12,7 +12,8 @@ $Required = @(
     'agent_tools.py',
     'brain.py',
     'config.yaml',
-    'ui/qml/Desktop.qml'
+    'ui/qml/Desktop.qml',
+    'ui/qml/Holographic.qml'
 )
 
 foreach ($File in $Required) {
