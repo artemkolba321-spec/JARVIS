@@ -82,10 +82,10 @@ class JarvisStorage:
 
     def _config(self) -> tuple[str, str]:
         url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
-        key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+        key = os.getenv("SUPABASE_KEY", "").strip()
         if not url or not key:
             raise StorageError(
-                "Не настроены SUPABASE_URL и SUPABASE_SERVICE_ROLE_KEY в локальном .env."
+                "Не настроены SUPABASE_URL и SUPABASE_KEY в локальном .env."
             )
         if not url.startswith("https://"):
             raise StorageError("Для Supabase Storage требуется HTTPS.")
