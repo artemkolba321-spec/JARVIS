@@ -522,6 +522,35 @@ class JarvisBackend(QObject):
         self.setMuted(not self._muted)
 
     @Slot()
+    def openHolographicMode(self):
+        """Show the optional monitor-based spatial HUD without touching the voice loop."""
+        if getattr(self, "_holo_window", None) is not None:
+            self._holo_window.show()
+            self._holo_window.raise_()
+            self._holo_window.requestActivate()
+            return
+
+        qml_file = QML_DIR / "Holographic.qml"
+        if not qml_file.is_file():
+            self._set_message("Не найден интерфейс Holographic.qml.")
+            return
+
+        engine = QQmlApplicationEngine(self)
+        engine.rootContext().setContextProperty("jarvis", self)
+        engine.load(QUrl.fromLocalFile(str(qml_file)))
+        roots = engine.rootObjects()
+        if not roots:
+            self._set_message("Не удалось загрузить голографический интерфейс. Проверь журнал ошибок.")
+            engine.deleteLater()
+            return
+
+        self._holo_engine = engine
+        self._holo_window = roots[0]
+        self._holo_window.show()
+        self._holo_window.raise_()
+        self._holo_window.requestActivate()
+
+    @Slot()
     def talk(self):
         if self._muted:
             self.setCaption("Микрофон выключен. Включи его в панели управления.", 4.0)
@@ -554,7 +583,17 @@ def launch_qml(app, cfg, args):
         log.error("Could not load QML interface: %s", qml_file)
         return 2
     if args.check_qml:
-        log.info("QML interface loaded successfully (%s): %s", ui_variant, qml_file)
+        holo_file = QML_DIR / "Holographic.qml"
+        if not holo_file.is_file():
+            log.error("Holographic QML interface file does not exist: %s", holo_file)
+            return 2
+        holo_engine = QQmlApplicationEngine()
+        holo_engine.rootContext().setContextProperty("jarvis", backend)
+        holo_engine.load(QUrl.fromLocalFile(str(holo_file)))
+        if not holo_engine.rootObjects():
+            log.error("Could not load holographic QML interface: %s", holo_file)
+            return 2
+        log.info("QML interfaces loaded successfully: %s and %s", qml_file, holo_file)
         return 0
     window = roots[0]
     # Keep the desktop edition larger than the mobile design while preserving
