@@ -94,6 +94,9 @@ class Brain(threading.Thread):
         self.talk_now = threading.Event()
         self.muted = False
         self.mic_q = queue.Queue()
+        # Half-duplex audio: never feed microphone frames to STT while TTS plays.
+        self.tts_active = threading.Event()
+        self.ignore_mic_until = 0.0
         self.history = []
         self.noise = 150.0
         self.last_active = time.monotonic()
@@ -202,6 +205,10 @@ class Brain(threading.Thread):
         log.info("Microphone at %d Hz", self.mic_rate)
 
         def on_audio(indata, frames, t, status):
+            # The output speaker is audible to the microphone. Drop those frames
+            # before they can reach wake-word detection or speech recognition.
+            if self.tts_active.is_set() or time.monotonic() < self.ignore_mic_until:
+                return
             x = indata[:, 0].copy()
             if self.mic_rate != RATE:
                 x = np.interp(np.linspace(0, len(x) - 1, BLOCK), np.arange(len(x)), x).astype(np.int16)
@@ -524,6 +531,10 @@ class Brain(threading.Thread):
 
     def speaker(self, q):
         """Consumes ("mood", m) / ("say", text) items; synthesizes and plays in order."""
+        # Set the gate before opening the output stream, then discard any frames
+        # captured while the TTS worker was starting.
+        self.tts_active.set()
+        self.drain()
         self.ui.speaking.emit(True)
         mood_set = False
         try:
@@ -552,6 +563,10 @@ class Brain(threading.Thread):
             log.exception("Playback failed")
         finally:
             self.set_amp(0.0)
+            # Ignore the short acoustic tail after playback (speaker/room echo).
+            self.ignore_mic_until = time.monotonic() + 0.6
+            self.tts_active.clear()
+            self.drain()
             self.ui.speaking.emit(False)
 
     def chime(self):
