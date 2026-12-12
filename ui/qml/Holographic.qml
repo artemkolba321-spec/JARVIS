@@ -138,7 +138,7 @@ ApplicationWindow {
                 }
             }
             Text {
-                text: "LOCAL SYSTEM ONLINE"
+                text: "VISUAL DEMO MODE"
                 color: holo.teal
                 font.pixelSize: 10
                 font.bold: true
@@ -201,7 +201,7 @@ ApplicationWindow {
                     anchors.left: parent.left
                     anchors.leftMargin: 14
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "СИСТЕМНЫЕ МОДУЛИ"
+                    text: "ПЛАН МОДУЛЕЙ · ДЕМО"
                     color: holo.cyan
                     font.pixelSize: 10
                     font.bold: true
@@ -290,7 +290,7 @@ ApplicationWindow {
                     anchors.left: parent.left
                     anchors.leftMargin: 14
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "ТЕЛЕМЕТРИЯ"
+                    text: "ДЕМО-ТЕЛЕМЕТРИЯ"
                     color: holo.cyan
                     font.pixelSize: 10
                     font.bold: true
@@ -576,7 +576,7 @@ ApplicationWindow {
             }
             Item { Layout.fillWidth: true }
             Text {
-                text: "DRAG PANEL HEADERS TO REPOSITION"
+                text: "SAMPLE VALUES — NOT LIVE SENSORS"
                 color: "#527D91"
                 font.pixelSize: 9
                 font.letterSpacing: 1.0
