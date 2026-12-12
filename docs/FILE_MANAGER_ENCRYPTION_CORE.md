@@ -16,9 +16,9 @@ Hologram Core is intentionally not implemented here.
 Install dependencies, copy `.env.example` to `.env`, and configure:
 
 - `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
+- `SUPABASE_KEY`
 
-The real `.env` is ignored by Git. Never place secrets in QML, prompts, logs, or source code. For production, prefer a dedicated least-privilege Supabase key or a trusted local backend that mediates access.
+The real `.env` is ignored by Git. Use a publishable/anon key with correctly configured Supabase Storage policies. Never place a `service_role`/secret key in a desktop client, QML, prompts, logs, or source code.
 
 ## Security boundary
 
