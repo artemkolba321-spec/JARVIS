@@ -70,3 +70,4 @@ jobs:
           python -c "from platform_adapter import PLATFORM; print(PLATFORM.system); print(PLATFORM.capabilities())"
           if (!(Test-Path 'ui/qml/Desktop.qml')) { throw 'Desktop QML missing' }
           if (!(Test-Path 'ui/qml/Mobile.qml')) { throw 'Mobile QML missing' }
+          if (!(Test-Path 'ui/qml/Holographic.qml')) { throw 'Holographic QML missing' }
